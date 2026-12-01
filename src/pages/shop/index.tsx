@@ -48,75 +48,21 @@ const SORT_OPTIONS = [
 ];
 
 // ============================================================
-// HORIZONTAL SCROLL ROW — reusable wrapper
+// PRODUCT GRID: fills the page width at every screen size
 // ============================================================
-function HorizontalScrollRow({
-  title,
-  subtitle,
-  icon,
-  iconBg,
-  children,
-  count,
-}: {
-  title: string;
-  subtitle?: string;
-  icon: React.ReactNode;
-  iconBg: string;
-  children: React.ReactNode;
-  count?: number;
-}) {
-  const rowRef = useRef<HTMLDivElement>(null);
+const GRID = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4';
 
-  return (
-    <section className="mb-10">
-      {/* Section header */}
-      <div className="flex items-center justify-between mb-4 px-4 md:px-0">
-        <div className="flex items-center gap-3">
-          <div className={`p-2.5 rounded-xl shadow-md ${iconBg}`}>
-            {icon}
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-gray-900 tracking-tight leading-tight">
-              {title}
-            </h2>
-            {subtitle && (
-              <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>
-            )}
-          </div>
-        </div>
-        {count !== undefined && (
-          <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-100 px-3 py-1 rounded-full">
-            {count} items
-          </span>
-        )}
-      </div>
-
-      {/* Scrollable row */}
-      <div className="relative">
-        {/* Fade edges */}
-        <div className="absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-slate-50 to-transparent z-10 pointer-events-none" />
-        <div className="absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-slate-50 to-transparent z-10 pointer-events-none" />
-
-        <div
-          ref={rowRef}
-          className="flex gap-4 overflow-x-auto scroll-smooth px-4 md:px-0 pb-2"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          {children}
-        </div>
-      </div>
-    </section>
-  );
-}
+// One row per outlet (two on phones); "View all" shows the rest
+const PREVIEW_VISIBILITY = ['', '', '', 'sm:hidden md:flex', 'hidden lg:flex', 'hidden xl:flex'];
 
 // ============================================================
-// OUTLET ROW — horizontal scroll of products from one outlet
+// OUTLET ROW: products from one outlet
 // ============================================================
-function OutletRow({ outlet, products }: { outlet: Outlet; products: Product[] }) {
+function OutletRow({ outlet, products, showAll }: { outlet: Outlet; products: Product[]; showAll: boolean }) {
   return (
     <section className="mb-10">
       {/* Outlet header */}
-      <div className="flex items-center justify-between mb-3 px-4 md:px-0">
+      <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center flex-shrink-0 shadow">
             <Zap size={16} className="text-white" />
@@ -156,19 +102,12 @@ function OutletRow({ outlet, products }: { outlet: Outlet; products: Product[] }
         </Link>
       </div>
 
-      {/* Scrollable products */}
-      <div className="relative">
-        <div className="absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-slate-50 to-transparent z-10 pointer-events-none" />
-        <div
-          className="flex gap-4 overflow-x-auto scroll-smooth px-4 md:px-0 pb-2"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          {products.map((product) => (
-            <div key={product.id} className="w-[200px] sm:w-[220px] flex-shrink-0">
-              <ProductCard product={product} outlet={outlet} compact={true} />
-            </div>
-          ))}
-        </div>
+      <div className={GRID}>
+        {(showAll ? products : products.slice(0, PREVIEW_VISIBILITY.length)).map((product, i) => (
+          <div key={product.id} className={`flex min-w-0 ${showAll ? '' : PREVIEW_VISIBILITY[i]}`}>
+            <ProductCard product={product} outlet={outlet} compact={true} />
+          </div>
+        ))}
       </div>
     </section>
   );
@@ -431,7 +370,7 @@ export default function ShopPage() {
               backgroundSize: '40px 40px',
             }}
           />
-          <div className="container mx-auto px-4 relative">
+          <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative">
             <h1 className="text-white text-2xl font-black tracking-tight leading-tight">
               Gas delivered{' '}
               <span className="text-emerald-300">to your door</span>
@@ -446,7 +385,7 @@ export default function ShopPage() {
         ════════════════════════════════════════════════════ */}
         <div className="bg-white border-b border-gray-100 shadow-sm sticky top-0 z-40">
           <div
-            className="flex items-center gap-2 px-3 py-2 overflow-x-auto"
+            className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-2 py-2 overflow-x-auto"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
 
@@ -574,32 +513,31 @@ export default function ShopPage() {
         {/* ════════════════════════════════════════════════════
             MAIN CONTENT
         ════════════════════════════════════════════════════ */}
-        <div className="container mx-auto px-4 md:px-6 py-6 pb-36">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-36">
 
-          {/* FEATURED PRODUCTS — horizontal auto-scroll */}
+          {/* FEATURED PRODUCTS */}
           {featuredProducts.length > 0 && (
-            <HorizontalScrollRow
-              title="Featured Products"
-              subtitle="Trending picks from nearby outlets"
-              icon={<Star size={16} className="text-white fill-white" />}
-              iconBg="bg-gradient-to-br from-yellow-400 to-orange-500"
-              count={featuredProducts.length}
-            >
-              {[...featuredProducts, ...featuredProducts].map((product, index) => {
-                const outlet = outletsWithProducts.find((o) =>
-                  o.products.some((p) => p.id === product.id)
-                )?.outlet;
+            <section className="mb-10">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center shadow">
+                  <Star size={16} className="text-white fill-white" />
+                </div>
+                <h2 className="text-lg md:text-xl font-bold text-gray-900">Featured Products</h2>
+              </div>
+              <div className={GRID}>
+                {featuredProducts.map((product) => {
+                  const outlet = outletsWithProducts.find((o) =>
+                    o.products.some((p) => p.id === product.id)
+                  )?.outlet;
 
-                return outlet ? (
-                  <div
-                    key={`${product.id}-${index}`}
-                    className="w-[200px] sm:w-[220px] flex-shrink-0 animate-scroll-x"
-                  >
-                    <ProductCard product={product} outlet={outlet} compact={true} />
-                  </div>
-                ) : null;
-              })}
-            </HorizontalScrollRow>
+                  return outlet ? (
+                    <div key={product.id} className="flex min-w-0">
+                      <ProductCard product={product} outlet={outlet} compact={true} showDistance />
+                    </div>
+                  ) : null;
+                })}
+              </div>
+            </section>
           )}
 
           {/* DIVIDER */}
@@ -619,6 +557,7 @@ export default function ShopPage() {
                   key={item.outlet.id || item.outlet.outlet_id}
                   outlet={item.outlet}
                   products={item.products}
+                  showAll={Boolean(searchTerm) || categoryFilter !== 'All'}
                 />
               ))}
             </div>
@@ -631,16 +570,8 @@ export default function ShopPage() {
           )}
         </div>
 
-        {/* SCROLL ANIMATION */}
         <style jsx global>{`
-          @keyframes scrollX {
-            from { transform: translate3d(0, 0, 0); }
-            to   { transform: translate3d(-50%, 0, 0); }
-          }
-          .animate-scroll-x {
-            /* applied to the container, not individual cards */
-          }
-          /* Hide scrollbars globally for horizontal rows */
+          /* Hide the scrollbar on the filter row */
           .overflow-x-auto::-webkit-scrollbar { display: none; }
         `}</style>
 

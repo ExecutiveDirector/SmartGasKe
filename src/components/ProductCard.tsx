@@ -23,6 +23,7 @@ interface ProductCardProps {
   product: Product;
   outlet: Outlet;
   compact?: boolean;
+  showDistance?: boolean;
 }
 
 // ── Image with loading + error state ─────────────────────
@@ -71,6 +72,7 @@ export default function ProductCard({
   product,
   outlet,
   compact = false,
+  showDistance = false,
 }: ProductCardProps) {
   const { addToCart } = useCart();
 
@@ -140,21 +142,23 @@ export default function ProductCard({
     return (
       <div
         className="
-          w-[220px] flex-shrink-0 bg-white rounded-[22px] overflow-hidden
+          w-full min-w-0 bg-white rounded-2xl overflow-hidden
           border border-slate-200/80 shadow-[0_5px_22px_rgba(16,37,31,0.045)]
           hover:shadow-[0_16px_36px_rgba(16,37,31,0.11)] hover:border-emerald-200 hover:-translate-y-1
           transition-all duration-300 group flex flex-col
         "
       >
         {/* Image */}
-        <div className="relative w-full h-40 overflow-hidden bg-slate-50 flex-shrink-0">
-          <ProductImage
-            src={getProductImage()}
-            alt={productDisplayName}
-          />
+        <div className="relative w-full aspect-[4/3] overflow-hidden bg-white flex-shrink-0">
+          <Link href={`/products/${productId}`} aria-label={productDisplayName} className="absolute inset-0">
+            <ProductImage
+              src={getProductImage()}
+              alt={productDisplayName}
+            />
+          </Link>
 
           {/* Top-left badges */}
-          <div className="absolute top-2 left-2 flex flex-col gap-1">
+          <div className="absolute top-2 left-2 flex flex-col items-start gap-1 pointer-events-none">
             {product.featured && (
               <span className="flex items-center gap-1 bg-emerald-500 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full shadow">
                 <Award size={9} />
@@ -180,7 +184,7 @@ export default function ProductCard({
 
           {/* Out of stock overlay */}
           {isOutOfStock && (
-            <div className="absolute inset-0 bg-slate-900/50 flex items-center justify-center">
+            <div className="absolute inset-0 pointer-events-none bg-slate-900/50 flex items-center justify-center">
               <span className="bg-red-500 text-white text-xs font-semibold px-3 py-1 rounded-full">
                 Out of Stock
               </span>
@@ -192,84 +196,55 @@ export default function ProductCard({
         <div className="p-3 flex flex-col flex-1">
           {/* Name */}
           <h3 className="text-sm font-bold text-slate-800 line-clamp-2 leading-snug group-hover:text-emerald-800 transition-colors mb-1.5">
-            {productDisplayName}
+            <Link href={`/products/${productId}`}>{productDisplayName}</Link>
           </h3>
 
           {/* Brand + Size tags */}
           <div className="flex flex-wrap gap-1 mb-2">
             {product.brand && (
-              <span className="bg-slate-100 text-slate-500 text-[10px] font-medium px-2 py-0.5 rounded-md">
+              <span className="bg-slate-100 text-slate-600 text-xs font-medium px-2 py-0.5 rounded-md">
                 {product.brand}
               </span>
             )}
 
             {sizeLabel && (
-              <span className="flex items-center gap-0.5 bg-sky-50 text-sky-600 text-[10px] font-medium px-2 py-0.5 rounded-md">
+              <span className="flex items-center gap-0.5 bg-sky-50 text-sky-600 text-xs font-medium px-2 py-0.5 rounded-md">
                 <Package size={9} />
                 {sizeLabel}
               </span>
             )}
           </div>
 
-          {/* Description */}
-          {product.description && (
-            <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed mb-2">
-              {product.description}
+          {showDistance && outlet.distance !== undefined && outlet.distance > 0 && (
+            <p className="flex items-center gap-1 text-xs text-sky-700 mb-2">
+              <MapPin size={12} />
+              {outlet.distance.toFixed(1)} km away
             </p>
-          )}
-
-          {/* Outlet */}
-          {outlet && outlet.distance !== undefined && outlet.distance > 0 && (
-            <div className="flex items-center gap-1.5 mb-2 pb-2 border-b border-slate-100">
-              <MapPin size={11} className="text-sky-500 flex-shrink-0" />
-
-              <p className="text-[10px] text-sky-500 font-medium">
-                {outlet.distance.toFixed(1)} km away
-              </p>
-            </div>
           )}
 
           {/* Price + Add to cart */}
           <div className="mt-auto flex items-center justify-between gap-2">
             <div>
-              <p className="text-emerald-800 font-extrabold text-base leading-none">
+              <p className="text-emerald-800 font-extrabold text-sm sm:text-base leading-none whitespace-nowrap">
                 KES {product.price.toLocaleString()}
               </p>
-
-              {product.stock > 0 && (
-                <p className="text-[10px] text-emerald-500 font-medium mt-0.5">
-                  {product.stock} in stock
-                </p>
-              )}
             </div>
 
             <button
               onClick={handleAddToCart}
               disabled={isOutOfStock}
               className="
-                bg-emerald-700 text-white p-2.5 rounded-xl
+                bg-emerald-700 text-white w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl
                 hover:bg-emerald-800 active:scale-95
                 disabled:bg-slate-200 disabled:cursor-not-allowed
                 transition-all duration-200 shadow-sm flex-shrink-0
               "
+              aria-label={`Add ${productDisplayName} to cart`}
               title={isOutOfStock ? 'Out of stock' : 'Add to cart'}
             >
-              <ShoppingCart size={14} />
+              <ShoppingCart size={18} />
             </button>
           </div>
-
-          {/* View Details */}
-          <Link
-            href={`/products/${productId}`}
-            className="
-              mt-2 flex items-center justify-center gap-1
-              text-[11px] text-emerald-700 font-semibold
-              hover:text-emerald-800 transition-colors
-            "
-          >
-            View Details
-            <ChevronRight size={11} />
-          </Link>
         </div>
       </div>
     );
