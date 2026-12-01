@@ -2,7 +2,7 @@
 // FILE: src/lib/context/AuthContext.tsx
 // UPDATED:
 //  - Survives page refreshes and payment redirects
-//  - Auto-logout after 10 minutes of inactivity
+//  - Auto-logout after 30 days of inactivity
 //  - Does NOT log out just because getProfile() fails temporarily
 //  - Normalizes backend user shape (first_name/last_name → name)
 // ============================================================
@@ -13,7 +13,6 @@ import React, {
   useContext,
   useState,
   useEffect,
-  useRef,
   useCallback,
   ReactNode,
 } from 'react';
@@ -26,6 +25,9 @@ const INACTIVITY_LIMIT_MS = 30 * 24 * 60 * 60 * 1000;
 const TOKEN_KEY            = 'authToken';
 const USER_KEY             = 'authUser';
 const LAST_ACTIVE_KEY      = 'lastActiveAt';
+// How often to check for expiry. A single 30-day setTimeout cannot be used:
+// delays above ~24.8 days overflow and fire immediately.
+const EXPIRY_CHECK_MS      = 60 * 1000;
 
 // ── Types ────────────────────────────────────────────────────
 export interface AuthContextType {
@@ -138,43 +140,44 @@ function clearAuthStorage() {
   } catch { /* ignore */ }
 }
 
+/** Saves a new session, dropping any refresh token left by an earlier account. */
+function storeSession(token: string, refreshToken?: string) {
+  localStorage.setItem(TOKEN_KEY, token);
+  if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
+  else localStorage.removeItem('refreshToken');
+}
+
 // ── Provider ─────────────────────────────────────────────────
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser]       = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const inactivityTimer       = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Logout ────────────────────────────────────────────────
   const logout = useCallback(async () => {
-    if (inactivityTimer.current) {
-      clearTimeout(inactivityTimer.current);
-      inactivityTimer.current = null;
-    }
     try { await authService.logout(); } catch { /* ignore */ }
     clearAuthStorage();
     setUser(null);
   }, []);
 
-  // ── Inactivity timer ──────────────────────────────────────
-  const resetInactivityTimer = useCallback(() => {
-    touchLastActive();
-    if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
-    inactivityTimer.current = setTimeout(() => {
+  // ── Inactivity expiry ─────────────────────────────────────
+  useEffect(() => {
+    const expireIfIdle = () => {
+      if (!readToken() || msSinceLastActive() <= INACTIVITY_LIMIT_MS) return false;
       console.info('⏱ Auto-logout: long inactivity');
       logout();
-    }, INACTIVITY_LIMIT_MS);
-  }, [logout]);
+      return true;
+    };
+    // Check before recording activity, so a long-idle tab cannot revive itself
+    const handleActivity = () => { if (readToken() && !expireIfIdle()) touchLastActive(); };
 
-  // ── Activity listeners ────────────────────────────────────
-  useEffect(() => {
     const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'] as const;
-    const handleActivity = () => { if (readToken()) resetInactivityTimer(); };
     events.forEach(e => window.addEventListener(e, handleActivity, { passive: true }));
+    const interval = setInterval(expireIfIdle, EXPIRY_CHECK_MS);
     return () => {
       events.forEach(e => window.removeEventListener(e, handleActivity));
-      if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+      clearInterval(interval);
     };
-  }, [resetInactivityTimer]);
+  }, [logout]);
 
   // ── Boot ──────────────────────────────────────────────────
   useEffect(() => {
@@ -204,7 +207,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
       } catch (err) {
         const status = (err as any)?.response?.status ?? (err as any)?.status;
-        if (status === 401) {
+        // A refresh token that survived means renewal only failed temporarily
+        if (status === 401 && !(readToken() && localStorage.getItem('refreshToken'))) {
           clearAuthStorage();
           setUser(null);
         } else {
@@ -212,7 +216,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
       }
 
-      resetInactivityTimer();
+      if (readToken()) touchLastActive();
       setLoading(false);
     };
 
@@ -224,19 +228,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const response = await authService.login({ email, password });
     if (!response?.data) throw new Error('Login failed');
 
-    localStorage.setItem(TOKEN_KEY, response.data.token);
-    if (response.data.refreshToken) localStorage.setItem('refreshToken', response.data.refreshToken);
+    storeSession(response.data.token, response.data.refreshToken);
 
-    // Login response: { token, account, roleData }
-    // Merge account + roleData for the full user object
-    const rawUser = response.data.roleData
-      ? { ...response.data.account, ...response.data.roleData }
-      : response.data.user ?? response.data.account ?? null;
-
-    const loggedInUser = normalizeUser(rawUser);
+    // Login response: { token, role, account, roleData }. Use the same shape
+    // as getProfile so every role is signed in straight away.
+    const loggedInUser = normalizeUser({
+      account: response.data.account,
+      profile: response.data.roleData ?? {},
+    });
+    if (!loggedInUser) throw new Error('Login failed');
     setUser(loggedInUser);
     writeCachedUser(loggedInUser);
-    resetInactivityTimer();
+    touchLastActive();
   };
 
   // ── Register ──────────────────────────────────────────────
@@ -249,14 +252,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const response = await authService.register(userData);
     if (!response?.data) throw new Error('Registration failed');
 
-    localStorage.setItem(TOKEN_KEY, response.data.token);
-    if (response.data.refreshToken) localStorage.setItem('refreshToken', response.data.refreshToken);
+    storeSession(response.data.token, response.data.refreshToken);
 
     // Register response: { token, user: { user_id, first_name, last_name, ... } }
     const newUser = normalizeUser(response.data.user ?? null);
     setUser(newUser);
     writeCachedUser(newUser);
-    resetInactivityTimer();
+    touchLastActive();
   };
 
   // ── Update user locally ───────────────────────────────────

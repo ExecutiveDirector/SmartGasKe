@@ -152,13 +152,13 @@ api.interceptors.response.use(
       });
     }
 
-    return Promise.reject(
-      error.response?.data || {
-        success: false,
-        error: 'Unknown Error',
-        message: 'An unexpected error occurred',
-      }
-    );
+    const body: any = error.response.data;
+    return Promise.reject({
+      ...(body && typeof body === 'object'
+        ? body
+        : { success: false, error: 'Unknown Error', message: 'An unexpected error occurred' }),
+      status: error.response.status,
+    });
   }
 );
 
@@ -195,6 +195,7 @@ export const authService = {
       success: true,
       data: {
         token: backendData.token,
+        refreshToken: backendData.refreshToken,
         user,
       },
     };
@@ -208,30 +209,11 @@ export const authService = {
   login: async (credentials: LoginCredentials): Promise<ApiResponse<AuthResponse>> => {
     const response = await api.post('/auth/login', credentials);
 
-    const backendData = response.data;
-
-    let user: User | null = null;
-
-    if (backendData.roleData && backendData.role === 'user') {
-      user = {
-        id: backendData.account.account_id,
-        name: `${backendData.roleData.first_name || ''} ${backendData.roleData.last_name || ''}`.trim(),
-        email: backendData.account.email,
-        phone:
-          backendData.roleData.phone_number ||
-          backendData.account.phone_number ||
-          '',
-        wallet: backendData.roleData.wallet_balance || 0,
-        address: backendData.roleData.address || undefined,
-      };
-    }
+    const { token, refreshToken, role, account, roleData } = response.data;
 
     return {
       success: true,
-      data: {
-        token: backendData.token,
-        user: user as User,
-      },
+      data: { token, refreshToken, role, account, roleData },
     };
   },
 

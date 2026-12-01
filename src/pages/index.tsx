@@ -7,10 +7,10 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { Outlet, Product } from '@/lib/types';
-import Carousel from '@/components/Carousel';
 import VendorCard from '@/components/VendorCard';
 import ProductCard from '@/components/ProductCard';
-import OutletProductsSection from '@/components/OutletProductsSection';
+import OutletTile from '@/components/OutletTile';
+import { toOutletSummaries, OutletSummary } from '@/lib/utils/nearbyOutlets';
 import {
   ShoppingBag,
   MapPin,
@@ -55,30 +55,18 @@ interface VendorOutlet {
   county: string;
 }
 
-// ── Outlet with its products ─────────────────────────────────
-interface OutletWithProducts {
-  outlet: Outlet;
-  products: Product[];
-  loading: boolean;
-}
-
 export default function Home() {
   const [vendors, setVendors] = useState<Outlet[]>([]);
-  const [outletsWithProducts, setOutletsWithProducts] = useState<OutletWithProducts[]>([]);
+  const [outlets, setOutlets] = useState<OutletSummary[]>([]);
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [outletsLoading, setOutletsLoading] = useState(false);
+  const [outletsLoading, setOutletsLoading] = useState(true);
+  const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [heroVisible, setHeroVisible] = useState(false);
   const [activeTab, setActiveTab] = useState<'outlets' | 'vendors'>('outlets');
   const heroRef = useRef<HTMLDivElement>(null);
-
-  const carouselImages = [
-    '/images/banners/hero-banner.jpg',
-    '/images/banners/promo-banner.jpg',
-    '/images/banners/special-offer.jpg',
-  ];
 
   useEffect(() => {
     const t = setTimeout(() => setHeroVisible(true), 80);
@@ -88,7 +76,10 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (userLocation) fetchData();
+    if (userLocation) {
+      fetchData();
+      fetchOutlets();
+    }
   }, [userLocation]);
 
   const getUserLocation = () => {
@@ -119,15 +110,13 @@ export default function Home() {
       setLoading(true);
       setError(null);
       const [vRes, pRes] = await Promise.all([
-        fetch(`${API_URL}/vendors?page=1&limit=20`),
+        fetch(`${API_URL}/vendors?page=1&limit=100`),
         fetch(`${API_URL}/products/featured?limit=8`),
       ]);
       if (vRes.ok) {
         const vData: Vendor[] = await vRes.json();
         const transformed = transformVendors(vData);
         setVendors(transformed);
-        // Kick off outlet product loading after vendors are set
-        fetchOutletProducts(transformed, vData);
       }
       if (pRes.ok) {
         const pData = await pRes.json();
@@ -141,54 +130,21 @@ export default function Home() {
     }
   };
 
-  // ── Fetch products for each outlet ───────────────────────────
-  const fetchOutletProducts = async (transformedVendors: Outlet[], rawVendors: Vendor[]) => {
+  // ── Every outlet with stock, nearest first ───────────────────
+  const fetchOutlets = async () => {
+    if (!userLocation) return;
     setOutletsLoading(true);
-
-    // Build a flat list of outlets from the raw vendor data
-    const outletList: { outlet: Outlet; outletId: number }[] = [];
-
-    rawVendors.forEach((vendor) => {
-      if (vendor.vendor_outlets?.length) {
-        vendor.vendor_outlets.forEach((vo) => {
-          const matchedOutlet = transformedVendors.find(
-            (t) => t.outlet_id === vo.outlet_id || t.id === vo.outlet_id.toString()
-          );
-          if (matchedOutlet) {
-            outletList.push({ outlet: matchedOutlet, outletId: vo.outlet_id });
-          }
-        });
-      }
-    });
-
-    // Initialise with loading state
-    setOutletsWithProducts(
-      outletList.map(({ outlet }) => ({ outlet, products: [], loading: true }))
-    );
-
-    // Fetch products for each outlet concurrently (cap at 6 outlets on homepage)
-    const limited = outletList.slice(0, 6);
-    const results = await Promise.allSettled(
-      limited.map(({ outletId, outlet }) =>
-        fetch(`${API_URL}/outlets/${outletId}/products`)
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            const products: Product[] = data?.products || data?.data || [];
-            return { outlet, products };
-          })
-          .catch(() => ({ outlet, products: [] }))
-      )
-    );
-
-    const final: OutletWithProducts[] = results.map((r) => {
-      if (r.status === 'fulfilled') {
-        return { outlet: r.value.outlet, products: r.value.products, loading: false };
-      }
-      return { outlet: limited[0].outlet, products: [], loading: false };
-    });
-
-    setOutletsWithProducts(final.filter((o) => o.products.length > 0));
-    setOutletsLoading(false);
+    try {
+      // The radius is larger than any distance on Earth, so no outlet is left out
+      const res = await fetch(
+        `${API_URL}/products/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius=25000`
+      );
+      if (res.ok) setOutlets(toOutletSummaries(await res.json()));
+    } catch (err) {
+      console.error('Failed to load outlets', err);
+    } finally {
+      setOutletsLoading(false);
+    }
   };
 
   const transformVendors = (data: Vendor[]): Outlet[] =>
@@ -495,13 +451,6 @@ export default function Home() {
         </section>
 
         {/* ═══════════════════════════════════════════════
-            CAROUSEL
-        ═══════════════════════════════════════════════ */}
-        <div style={{ position: 'relative' }}>
-          <Carousel images={carouselImages} />
-        </div>
-
-        {/* ═══════════════════════════════════════════════
             STAT BANNER
         ═══════════════════════════════════════════════ */}
         <section style={{ background: 'var(--ink-2)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', padding: '48px 24px' }}>
@@ -627,9 +576,14 @@ export default function Home() {
                 </h2>
                 <p style={{ color: 'var(--text-muted)', marginTop: 8, fontSize: 15, fontWeight: 400 }}>Verified vendors ready to deliver</p>
               </div>
-              <Link href="/shop" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#3b82f6', textDecoration: 'none', fontWeight: 600, fontSize: 15, borderBottom: '1px solid rgba(59,130,246,0.3)', paddingBottom: 2 }}>
-                View All <ArrowRight size={15} />
-              </Link>
+              <button
+                type="button"
+                onClick={() => setShowAll((v) => !v)}
+                aria-expanded={showAll}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#3b82f6', background: 'none', border: 'none', borderBottom: '1px solid rgba(59,130,246,0.3)', padding: '0 0 2px', cursor: 'pointer', fontWeight: 600, fontSize: 15, fontFamily: 'var(--font-body)' }}
+              >
+                {showAll ? 'Show less' : 'View All'} <ArrowRight size={15} />
+              </button>
             </div>
 
             {/* Tabs */}
@@ -657,9 +611,9 @@ export default function Home() {
 
             {/* ── Tab: Shop by Outlet ──────────────────────── */}
             {activeTab === 'outlets' && (
-              <div className="outlet-section-dark">
+              <div>
                 {/* Loading state */}
-                {(loading || outletsLoading) && outletsWithProducts.length === 0 && (
+                {outletsLoading && outlets.length === 0 && (
                   <div style={{ display: 'flex', justifyContent: 'center', padding: '64px 0' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
                       <div style={{ width: 48, height: 48, border: '3px solid rgba(16,185,129,0.15)', borderTop: '3px solid #10b981', borderRadius: '50%', animation: 'spin 0.9s linear infinite' }} />
@@ -668,23 +622,25 @@ export default function Home() {
                   </div>
                 )}
 
-                {/* Outlets with products */}
-                {!loading && outletsWithProducts.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {outletsWithProducts.map(({ outlet, products, loading: ol }) => (
-                      <OutletProductsSection
-                        key={outlet.id || outlet.outlet_id}
-                        outlet={outlet}
-                        products={products}
-                        isLoading={ol}
-                        showOutletHeader
-                      />
+                {/* All outlets: one horizontal row, or a full grid after View All */}
+                {outlets.length > 0 && (
+                  <div
+                    className={
+                      showAll
+                        ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'
+                        : 'flex gap-4 overflow-x-auto snap-x pb-3'
+                    }
+                  >
+                    {outlets.map((outlet) => (
+                      <div key={outlet.id} className={showAll ? 'flex' : 'flex w-[260px] flex-shrink-0 snap-start'}>
+                        <OutletTile outlet={outlet} />
+                      </div>
                     ))}
                   </div>
                 )}
 
                 {/* Empty state */}
-                {!loading && !outletsLoading && outletsWithProducts.length === 0 && (
+                {!outletsLoading && outlets.length === 0 && (
                   <div style={{ textAlign: 'center', padding: '72px 24px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 24 }}>
                     <div className="float-icon" style={{ width: 72, height: 72, background: 'rgba(16,185,129,0.1)', borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
                       <Store size={32} color="#10b981" />
@@ -692,24 +648,11 @@ export default function Home() {
                     <p style={{ color: '#f0f6ff', fontSize: 18, fontWeight: 600, margin: '0 0 8px', fontFamily: 'var(--font-display)' }}>No outlet products found</p>
                     <p style={{ color: 'var(--text-muted)', fontSize: 14, margin: '0 0 24px' }}>Products may still be loading or unavailable in your area</p>
                     <button
-                      onClick={fetchData}
+                      onClick={fetchOutlets}
                       style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.3)', color: '#10b981', borderRadius: 10, padding: '10px 22px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'var(--font-body)' }}
                     >
                       <RefreshCw size={15} /> Retry
                     </button>
-                  </div>
-                )}
-
-                {/* View all CTA */}
-                {!loading && outletsWithProducts.length > 0 && (
-                  <div style={{ textAlign: 'center', marginTop: 32 }}>
-                    <Link
-                      href="/shop"
-                      className="btn-glow-green"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 10, color: '#fff', padding: '14px 32px', borderRadius: 12, fontWeight: 600, fontSize: 15, textDecoration: 'none' }}
-                    >
-                      <Store size={17} /> Browse All Outlets <ArrowRight size={16} />
-                    </Link>
                   </div>
                 )}
               </div>
@@ -725,7 +668,7 @@ export default function Home() {
                 )}
                 {!loading && vendors.length > 0 && (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 24 }}>
-                    {vendors.slice(0, 6).map((vendor) => (
+                    {(showAll ? vendors : vendors.slice(0, 6)).map((vendor) => (
                       <div className="vendor-card-wrap" key={vendor.id}>
                         <VendorCard outlet={vendor} />
                       </div>
