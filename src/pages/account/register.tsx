@@ -36,6 +36,14 @@ async function apiPost<T = any>(path: string, body: object): Promise<T> {
   return data as T;
 }
 
+// Saves the session from an OTP sign-in
+function storeTokens(token: string, refreshToken?: string) {
+  localStorage.setItem('authToken', token);
+  localStorage.setItem('lastActiveAt', Date.now().toString());
+  if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
+  else localStorage.removeItem('refreshToken');
+}
+
 // ── Validators ───────────────────────────────────────────────────────
 const isValidEmail   = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const isValidPhone   = (v: string) => /^(\+254|0)[17]\d{8}$/.test(v);
@@ -396,6 +404,7 @@ export default function RegisterPage() {
       const data = await apiPost<{
         verified: boolean;
         token?: string;
+        refreshToken?: string;
         isNewUser?: boolean;
         accountExists?: boolean;
         requiresEmailOtp?: boolean;
@@ -413,7 +422,7 @@ export default function RegisterPage() {
 
       if (data.token) {
         // Existing account with no email on file — phone alone is enough.
-        localStorage.setItem('authToken', data.token);
+        storeTokens(data.token, data.refreshToken);
         await refreshUser();
         toast.success('Welcome back!');
         router.push('/account');
@@ -435,12 +444,12 @@ export default function RegisterPage() {
     if (loginOtp.replace(/\s/g, '').length !== 6) { setLoginOtpErr(true); return; }
     setBusy(true); setLoginOtpErr(false);
     try {
-      const data = await apiPost<{ token?: string }>('/verify-login-email-otp', {
+      const data = await apiPost<{ token?: string; refreshToken?: string }>('/verify-login-email-otp', {
         phone: formatPhone(phone.trim()),
         otp: loginOtp.replace(/\s/g, ''),
       });
       if (data.token) {
-        localStorage.setItem('authToken', data.token);
+        storeTokens(data.token, data.refreshToken);
         await refreshUser();
       }
       toast.success('Welcome back!');
