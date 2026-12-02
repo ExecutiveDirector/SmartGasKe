@@ -138,3 +138,24 @@ body { background: var(--ag-cream); color: var(--ag-ink); font-family: 'Outfit',
   .ag-body h2 { font-size:clamp(1.8rem,8vw,2.6rem) !important; }
   .ag-site-nav .mx-auto { height:64px !important; }
 }
+
+
+/* Consistent storefront, product, account and checkout surfaces */
+main { background: transparent; }
+main > .min-h-screen { background: var(--ag-cream) !important; }
+main .bg-\[\#f6f8f6\], main .bg-gray-50, main .bg-slate-50 { background-color: var(--ag-cream) !important; }
+main .bg-white.rounded-xl, main .bg-white.rounded-2xl, main .bg-white.rounded-\[26px\] {
+  border-color:#e3ebe3 !important;
+  box-shadow:0 12px 36px rgba(14,48,34,.07) !important;
+}
+main .text-emerald-700, main .text-emerald-800 { color:#116b48 !important; }
+main .bg-emerald-600, main .bg-emerald-700 { background-color:#148653 !important; }
+main .hover\:bg-emerald-700:hover, main .hover\:bg-emerald-800:hover { background-color:#0e6840 !important; }
+main input, main select, main textarea { border-color:#dce6dd; }
+main .border-slate-200, main .border-slate-100 { border-color:#e2eae2; }
+main .text-slate-900 { color:#17392b; }
+main .text-slate-500, main .text-slate-400 { color:#718078; }
+@media(max-width:640px) {
+  main .container { padding-left:18px; padding-right:18px; }
+  main .rounded-\[28px\], main .rounded-\[26px\] { border-radius:20px !important; }
+}
