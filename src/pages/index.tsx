@@ -387,19 +387,67 @@ export default function Home() {
         nav.sticky{background:rgba(3,20,31,.94)!important;border-color:rgba(148,163,184,.14)!important;box-shadow:0 8px 30px rgba(0,0,0,.18)!important}nav.sticky a{color:#d9e8ef}nav.sticky a[aria-current="page"]{background:rgba(16,185,129,.14)!important;color:#6ee7b7!important}
         @media(max-width:850px){.ag-hero-grid{grid-template-columns:1fr!important;gap:12px!important;padding:66px 22px 90px!important}.ag-hero-copy{text-align:center!important}.ag-hero-copy .hero-line-3{margin-left:auto!important;margin-right:auto!important}.ag-hero-copy .hero-ctas,.ag-hero-proof,.ag-hero-stats{justify-content:center!important}.ag-hero-art{min-height:390px!important}.ag-delivery-card{width:min(100%,420px)}.ag-floating-check{left:-10px}.ag-floating-time{right:-10px}}
         @media(max-width:480px){.ag-hero-grid{padding-left:18px!important;padding-right:18px!important}.ag-hero-art{min-height:350px!important}.ag-delivery-card{padding:13px;border-radius:22px}.ag-photo-stage{height:260px}.ag-orbit-one{width:340px;height:340px}.ag-orbit-two{width:390px;height:390px}.ag-floating-check,.ag-floating-time{font-size:10px;padding:9px 10px}.ag-hero-proof{gap:12px!important}}
+
+        /* Reference-led AquaGas storefront hero */
+        .ag-home-shell{background:#f7f8f2!important;color:#172b23!important}
+        .ag-home-hero{min-height:0!important;background:linear-gradient(115deg,#102e27 0%,#174b37 58%,#28794b 100%)!important}
+        .ag-home-hero .ag-hero-grid{max-width:1320px!important;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)!important;gap:26px!important;padding:64px 38px 76px!important}
+        .ag-home-hero .hero-line-1,.ag-home-hero .hero-line-2{font-family:'Outfit',system-ui,sans-serif!important;font-size:clamp(42px,5vw,68px)!important;letter-spacing:-.055em!important;line-height:1.02!important}
+        .ag-home-hero .hero-line-2 span{background-image:linear-gradient(100deg,#d9f99d,#a3e635)!important}
+        .ag-home-hero .hero-line-3{color:#d1e5d8!important;max-width:500px!important}
+        .ag-home-hero .hero-badge{background:rgba(225,255,235,.1)!important;border-color:rgba(225,255,235,.18)!important}
+        .ag-home-hero .ag-hero-proof span{color:#d3e6d8!important}
+        .ag-home-hero .ag-hero-stats p:first-child{font-family:'Outfit',sans-serif!important}
+        .ag-home-hero .ag-delivery-card{width:100%!important;max-width:600px!important;padding:0!important;border:0!important;border-radius:26px!important;background:transparent!important;box-shadow:0 26px 70px rgba(0,0,0,.24)!important;overflow:hidden!important}
+        .ag-home-hero .ag-card-top,.ag-home-hero .ag-card-bottom{display:none!important}
+        .ag-home-hero .ag-photo-stage{height:clamp(340px,42vw,540px)!important;border-radius:26px!important;background:#dfe9df!important}
+        .ag-home-hero .ag-gas-photo{object-fit:cover!important;object-position:center!important}
+        .ag-home-hero .ag-photo-shade{display:none!important}
+        .ag-home-hero .ag-floating-check,.ag-home-hero .ag-floating-time{background:rgba(13,54,38,.92)!important}
+        .ag-home-hero .ag-art-glow{background:radial-gradient(circle,rgba(186,230,120,.25),transparent 68%)!important}
+        .ag-home-hero .ag-orbit{border-color:rgba(221,255,226,.13)!important}
+        .ag-home-hero .btn-glow-green{background:linear-gradient(135deg,#b8df58,#78bd35)!important;color:#173b28!important;box-shadow:0 12px 28px rgba(139,195,74,.22)!important}
+        .ag-home-hero .ag-secondary-cta{border-color:rgba(255,255,255,.3)!important;color:#f2fff5!important}
+        @media(max-width:850px){
+          .ag-home-hero{min-height:0!important}
+          .ag-home-hero .ag-hero-grid{grid-template-columns:1fr!important;padding:48px 22px 58px!important;gap:30px!important}
+          .ag-home-hero .ag-hero-copy{text-align:left!important}
+          .ag-home-hero .ag-hero-copy .hero-line-3{margin-left:0!important}
+          .ag-home-hero .ag-hero-copy .hero-ctas,.ag-home-hero .ag-hero-proof,.ag-home-hero .ag-hero-stats{justify-content:flex-start!important}
+          .ag-home-hero .ag-hero-art{min-height:0!important;padding:0 4px!important}
+          .ag-home-hero .ag-delivery-card{max-width:100%!important}
+          .ag-home-hero .ag-photo-stage{height:clamp(300px,78vw,460px)!important}
+          .ag-home-hero .ag-floating-check{left:10px!important}
+          .ag-home-hero .ag-floating-time{right:10px!important}
+        }
+        @media(max-width:480px){
+          .ag-home-hero .ag-hero-grid{padding:38px 18px 48px!important}
+          .ag-home-hero .hero-line-1,.ag-home-hero .hero-line-2{font-size:clamp(39px,11vw,54px)!important}
+          .ag-home-hero .ag-photo-stage{height:300px!important}
+          .ag-home-hero .ag-hero-stats{gap:20px!important}
+          .ag-home-hero .ag-floating-check,.ag-home-hero .ag-floating-time{font-size:10px!important;padding:9px 10px!important}
+        }
+        .ag-home-shell .ag-home-statband{background:#f7f8f2!important;border-color:#e4ebe2!important}
+        .ag-home-shell .ag-home-statband .stat-card{background:#fff!important;border:1px solid #e3ebe2!important;box-shadow:0 8px 24px rgba(16,52,36,.05)}
+        .ag-home-shell .ag-home-statband .stat-card p:first-child{color:#123d30!important}
+        .ag-home-shell .ag-home-statband .stat-card p:last-child{color:#6c7c73!important}
+        .ag-home-shell .ag-home-content{background:#f7f8f2!important}
+        .ag-home-shell .ag-home-content h2{color:#173d2e!important}
+        .ag-home-shell .ag-home-content p{color:#6c7c73!important}
+
         /* Scrollbar hide */
         .scrollbar-hide::-webkit-scrollbar { display: none; }
         .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
 
-      <div style={{ minHeight: '100vh', background: 'var(--ink)', fontFamily: 'var(--font-body)' }}>
+      <div className="ag-home-shell" style={{ minHeight: '100vh', background: 'var(--ink)', fontFamily: 'var(--font-body)' }}>
 
         {/* ═══════════════════════════════════════════════
             CINEMATIC HERO
         ═══════════════════════════════════════════════ */}
         <section
           ref={heroRef}
-          className={heroVisible ? 'hero-visible' : ''}
+          className={`ag-home-hero ${heroVisible ? 'hero-visible' : ''}`}
           style={{
             position: 'relative',
             minHeight: '92vh',
@@ -467,7 +515,7 @@ export default function Home() {
         {/* ═══════════════════════════════════════════════
             STAT BANNER
         ═══════════════════════════════════════════════ */}
-        <section style={{ background: 'var(--ink-2)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', padding: '48px 24px' }}>
+        <section className="ag-home-statband" style={{ background: 'var(--ink-2)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', padding: '48px 24px' }}>
           <div style={{ maxWidth: 1280, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 20 }}>
             <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.08), rgba(16,185,129,0.02))', border: '1px solid rgba(16,185,129,0.18)', borderRadius: 20, padding: '28px 28px', display: 'flex', alignItems: 'center', gap: 20 }}>
               <div style={{ width: 56, height: 56, background: 'rgba(16,185,129,0.15)', borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -511,7 +559,7 @@ export default function Home() {
         {/* ═══════════════════════════════════════════════
             MAIN CONTENT
         ═══════════════════════════════════════════════ */}
-        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '72px 24px' }}>
+        <div className="ag-home-content" style={{ maxWidth: 1280, margin: '0 auto', padding: '72px 24px' }}>
 
           {/* Error */}
           {error && (
