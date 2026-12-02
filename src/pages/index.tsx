@@ -378,17 +378,15 @@ export default function Home() {
         }
 
         .ag-secondary-cta{transition:background .2s ease,border-color .2s ease,transform .2s ease}.ag-secondary-cta:hover{background:rgba(255,255,255,.09)!important;border-color:rgba(52,211,153,.45)!important;transform:translateY(-2px)}
-        .ag-delivery-card{position:relative;z-index:2;width:min(100%,390px);padding:20px;border:1px solid rgba(167,243,208,.18);border-radius:28px;background:linear-gradient(145deg,rgba(13,43,54,.96),rgba(5,24,37,.96));box-shadow:0 32px 90px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.07);transform:rotate(2deg)}
-        .ag-card-top{display:flex;align-items:center;gap:9px;color:#9bb6c5;font-size:10px;font-weight:800;letter-spacing:.14em}.ag-live-dot{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 12px #34d399}.ag-card-menu{margin-left:auto;letter-spacing:3px;color:#5f8092}
-        .ag-cylinder-stage{position:relative;height:285px;display:flex;align-items:center;justify-content:center;overflow:hidden}.ag-cylinder{position:relative;width:142px;height:218px;margin-top:30px;border-radius:38px 38px 25px 25px;background:linear-gradient(100deg,#087b5c,#10b981 28%,#087d60 68%,#064d45);box-shadow:inset 12px 0 20px rgba(255,255,255,.13),inset -14px 0 22px rgba(0,0,0,.2),0 28px 45px rgba(0,0,0,.3)}
-        .ag-cylinder-neck{position:absolute;top:-24px;left:48px;width:46px;height:30px;border-radius:8px 8px 2px 2px;background:linear-gradient(90deg,#9ca3af,#f8fafc,#64748b)}.ag-cylinder-valve{position:absolute;top:-31px;left:59px;width:24px;height:10px;border-radius:5px;background:#d1d5db;box-shadow:0 -7px 0 -2px #9ca3af}
-        .ag-cylinder-label{position:absolute;top:72px;left:15px;right:15px;height:88px;border-radius:13px;background:#f8fafc;color:#087b5c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 5px 16px rgba(0,0,0,.16)}.ag-cylinder-label strong{font-size:17px;line-height:.88;letter-spacing:.04em;text-align:center}.ag-cylinder-label small{margin-top:5px;font-size:7px;letter-spacing:.18em;font-weight:800}.ag-cylinder-shine{position:absolute;top:22px;left:18px;width:13px;height:160px;border-radius:50%;background:rgba(255,255,255,.12);filter:blur(5px)}.ag-cylinder-shadow{position:absolute;bottom:27px;width:190px;height:24px;border-radius:50%;background:rgba(0,0,0,.35);filter:blur(12px)}
-        .ag-floating-check,.ag-floating-time{position:absolute;display:flex;align-items:center;gap:8px;padding:11px 14px;border:1px solid rgba(167,243,208,.17);border-radius:13px;background:rgba(8,34,45,.92);color:#d9f7eb;font-size:11px;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.2)}.ag-floating-check{left:-27px;top:65px}.ag-floating-time{right:-25px;bottom:48px}.ag-floating-check svg,.ag-floating-time svg{color:#34d399}
-        .ag-card-bottom{display:flex;align-items:center;justify-content:space-between;padding:15px 2px 2px;border-top:1px solid rgba(255,255,255,.08);color:#effcf7}.ag-card-bottom div{display:flex;flex-direction:column;gap:4px}.ag-card-bottom strong{font-size:14px}.ag-card-bottom span{color:#8ba9b8;font-size:11px}.ag-card-arrow{display:flex;width:38px;height:38px;align-items:center;justify-content:center;border-radius:12px;background:#10b981;color:white!important}
+        .ag-delivery-card{position:relative;z-index:2;width:min(100%,470px);padding:17px;border:1px solid rgba(167,243,208,.2);border-radius:26px;background:linear-gradient(145deg,rgba(13,43,54,.97),rgba(5,24,37,.98));box-shadow:0 32px 90px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.07);transform:none;overflow:visible}
+        .ag-card-top{display:flex;align-items:center;gap:9px;color:#b8d0d2;font-size:10px;font-weight:800;letter-spacing:.14em;padding:2px 4px 13px}.ag-live-dot{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 12px #34d399}.ag-card-menu{margin-left:auto;letter-spacing:3px;color:#5f8092}
+        .ag-photo-stage{position:relative;height:315px;border-radius:17px;overflow:hidden;background:#e8eeeb}.ag-gas-photo{display:block;width:100%;height:100%;object-fit:cover;object-position:center 48%}.ag-photo-shade{position:absolute;inset:55% 0 0;background:linear-gradient(180deg,transparent,rgba(4,20,29,.34));pointer-events:none}
+        .ag-floating-check,.ag-floating-time{position:absolute;z-index:2;display:flex;align-items:center;gap:8px;padding:11px 14px;border:1px solid rgba(167,243,208,.2);border-radius:13px;background:rgba(7,29,43,.94);color:#e8fff5;font-size:11px;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.25)}.ag-floating-check{left:12px;top:12px}.ag-floating-time{right:12px;bottom:12px}.ag-floating-check svg,.ag-floating-time svg{color:#34d399}
+        .ag-card-bottom{display:flex;align-items:center;justify-content:space-between;padding:15px 2px 2px;color:#effcf7}.ag-card-bottom div{display:flex;flex-direction:column;gap:4px}.ag-card-bottom strong{font-size:14px}.ag-card-bottom span{color:#8ba9b8;font-size:11px}.ag-card-arrow{display:flex;width:38px;height:38px;align-items:center;justify-content:center;border-radius:12px;background:#10b981;color:white!important}
         .ag-art-glow{position:absolute;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,.23),rgba(16,185,129,0) 68%);filter:blur(8px)}.ag-orbit{position:absolute;border:1px solid rgba(52,211,153,.14);border-radius:50%;pointer-events:none}.ag-orbit-one{width:440px;height:440px}.ag-orbit-two{width:520px;height:520px;border-color:rgba(96,165,250,.10)}
         nav.sticky{background:rgba(3,20,31,.94)!important;border-color:rgba(148,163,184,.14)!important;box-shadow:0 8px 30px rgba(0,0,0,.18)!important}nav.sticky a{color:#d9e8ef}nav.sticky a[aria-current="page"]{background:rgba(16,185,129,.14)!important;color:#6ee7b7!important}
-        @media(max-width:850px){.ag-hero-grid{grid-template-columns:1fr!important;gap:12px!important;padding:66px 22px 90px!important}.ag-hero-copy{text-align:center!important}.ag-hero-copy .hero-line-3{margin-left:auto!important;margin-right:auto!important}.ag-hero-copy .hero-ctas,.ag-hero-proof,.ag-hero-stats{justify-content:center!important}.ag-hero-art{min-height:390px!important}.ag-delivery-card{width:min(100%,350px)}.ag-floating-check{left:-10px}.ag-floating-time{right:-10px}}
-        @media(max-width:480px){.ag-hero-grid{padding-left:18px!important;padding-right:18px!important}.ag-hero-art{min-height:350px!important}.ag-delivery-card{padding:15px;border-radius:22px}.ag-cylinder-stage{height:250px}.ag-cylinder{transform:scale(.88)}.ag-orbit-one{width:340px;height:340px}.ag-orbit-two{width:390px;height:390px}.ag-floating-check,.ag-floating-time{font-size:10px;padding:9px 10px}.ag-hero-proof{gap:12px!important}}
+        @media(max-width:850px){.ag-hero-grid{grid-template-columns:1fr!important;gap:12px!important;padding:66px 22px 90px!important}.ag-hero-copy{text-align:center!important}.ag-hero-copy .hero-line-3{margin-left:auto!important;margin-right:auto!important}.ag-hero-copy .hero-ctas,.ag-hero-proof,.ag-hero-stats{justify-content:center!important}.ag-hero-art{min-height:390px!important}.ag-delivery-card{width:min(100%,420px)}.ag-floating-check{left:-10px}.ag-floating-time{right:-10px}}
+        @media(max-width:480px){.ag-hero-grid{padding-left:18px!important;padding-right:18px!important}.ag-hero-art{min-height:350px!important}.ag-delivery-card{padding:13px;border-radius:22px}.ag-photo-stage{height:260px}.ag-orbit-one{width:340px;height:340px}.ag-orbit-two{width:390px;height:390px}.ag-floating-check,.ag-floating-time{font-size:10px;padding:9px 10px}.ag-hero-proof{gap:12px!important}}
         /* Scrollbar hide */
         .scrollbar-hide::-webkit-scrollbar { display: none; }
         .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
@@ -445,21 +443,20 @@ export default function Home() {
                 ].map(item=><div key={item.label} style={{textAlign:'left'}}><p style={{fontFamily:'var(--font-display)',fontSize:25,fontWeight:700,color:'#f0f6ff',margin:0,lineHeight:1}}>{item.num}</p><p style={{fontSize:11,color:'#7896aa',margin:'6px 0 0',textTransform:'uppercase',letterSpacing:'.08em'}}>{item.label}</p></div>)}
               </div>
             </div>
-            <div className="ag-hero-art" aria-label="AquaGas delivery illustration" style={{position:'relative',minHeight:440,display:'flex',alignItems:'center',justifyContent:'center'}}>
+            <div className="ag-hero-art" aria-label="Real AquaGas cylinder and burner product photography" style={{position:'relative',minHeight:440,display:'flex',alignItems:'center',justifyContent:'center'}}>
               <div className="ag-art-glow"/>
-              <div className="ag-delivery-card">
-                <div className="ag-card-top"><span className="ag-live-dot"/> AQUAGAS DELIVERY <span className="ag-card-menu">•••</span></div>
-                <div className="ag-cylinder-stage">
-                  <div className="ag-cylinder-shadow"/>
-                  <div className="ag-cylinder"><div className="ag-cylinder-neck"/><div className="ag-cylinder-valve"/><div className="ag-cylinder-label"><Flame size={30}/><strong>AQUA<br/>GAS</strong><small>COOKING GAS</small></div><div className="ag-cylinder-shine"/></div>
-                  <div className="ag-floating-check"><Shield size={17}/> Trusted supply</div>
+              <div className="ag-delivery-card ag-photo-card">
+                <div className="ag-card-top"><span className="ag-live-dot"/> AQUAGAS HOME ESSENTIALS <span className="ag-card-menu">•••</span></div>
+                <div className="ag-photo-stage">
+                  <img src="/aquagas-gas-showcase.webp" alt="Real LPG gas cylinders and heavy-duty gas burner" className="ag-gas-photo"/>
+                  <div className="ag-photo-shade"/>
+                  <div className="ag-floating-check"><Shield size={17}/> Trusted gas essentials</div>
                   <div className="ag-floating-time"><Clock size={16}/> Convenient delivery</div>
                 </div>
-                <div className="ag-card-bottom"><div><strong>Gas for your home</strong><span>Order from a nearby outlet</span></div><span className="ag-card-arrow"><ArrowRight size={18}/></span></div>
+                <div className="ag-card-bottom"><div><strong>Gas, burners & accessories</strong><span>Quality essentials for your home</span></div><span className="ag-card-arrow"><ArrowRight size={18}/></span></div>
               </div>
               <div className="ag-orbit ag-orbit-one"/><div className="ag-orbit ag-orbit-two"/>
-            </div>
-          </div>
+            </div>      </div>
 
           <div style={{ position: 'absolute', bottom: 32, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <span style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Scroll</span>
