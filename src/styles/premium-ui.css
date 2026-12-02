@@ -97,3 +97,44 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .product-card-wrap img,[class*=aspect-] img{background:#fff}.product-card-wrap [class*=aspect-]{background:linear-gradient(145deg,#f7faf9,#edf4f1)}
 @media(max-width:767px){body{padding-bottom:env(safe-area-inset-bottom)}main{min-width:0;overflow-x:clip}h1{font-size:clamp(2rem,8vw,3.2rem)}.ag-site-nav>div{min-height:64px}.ag-mobile-menu{box-shadow:0 18px 35px rgba(0,0,0,.25)}.fixed.bottom-0{padding-bottom:env(safe-area-inset-bottom)}.fixed.bottom-0>div:first-child{background:rgba(7,29,43,.97)!important;border-color:rgba(148,190,180,.18)!important}.fixed.bottom-0 nav a{color:#9eb7b5}.fixed.bottom-0 nav a.bg-emerald-50{background:rgba(16,185,129,.12)!important}.fixed.bottom-0 nav a.bg-emerald-50 span{color:#6ee7b7!important}.section{padding-top:44px;padding-bottom:44px}.overflow-x-auto{scrollbar-width:none}.overflow-x-auto::-webkit-scrollbar{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+
+/* ── AquaGas unified premium redesign: forest, cream and emerald ── */
+:root {
+  --ag-forest: #123d30;
+  --ag-forest-deep: #09291f;
+  --ag-leaf: #18a66a;
+  --ag-lime: #b7d84b;
+  --ag-cream: #f7f8f2;
+  --ag-ink: #172b23;
+  --ag-muted: #6c7c73;
+}
+body { background: var(--ag-cream); color: var(--ag-ink); font-family: 'Outfit', Inter, system-ui, sans-serif; }
+.ag-site-nav {
+  background: rgba(12, 47, 36, .97) !important;
+  border-color: rgba(255,255,255,.1) !important;
+  box-shadow: 0 8px 28px rgba(7,35,25,.12) !important;
+}
+.ag-site-nav .ag-nav-link { color: rgba(245,255,249,.82) !important; }
+.ag-site-nav .ag-nav-link:hover,
+.ag-site-nav .ag-nav-link[aria-current="page"] { color:#fff !important; background:rgba(255,255,255,.12) !important; }
+.ag-site-nav .ag-nav-cart,.ag-site-nav .ag-nav-menu { color:#f2fff7 !important; border-color:rgba(255,255,255,.2) !important; background:rgba(255,255,255,.08) !important; }
+.ag-site-nav .ag-nav-signin { color:#123d30 !important; background:#d7ef9a !important; }
+.ag-site-nav .ag-mobile-menu { background:#0d3528 !important; border-color:rgba(255,255,255,.12) !important; }
+.ag-site-nav .ag-mobile-menu a { color:#f1fff6 !important; }
+.ag-site-footer { background:#09291f !important; color:#b8c9bf !important; }
+.ag-site-footer h3,.ag-site-footer a { color:#f3fff7 !important; }
+.ag-body { background:var(--ag-cream) !important; color:var(--ag-ink) !important; }
+.ag-body section { scroll-margin-top:88px; }
+.ag-body h1,.ag-body h2,.ag-body h3 { letter-spacing:-.025em; }
+.ag-body a { text-underline-offset:4px; }
+.ag-body .ag-card,.ag-body .benefit-card,.ag-body .metric-card,.ag-body .revenue-card {
+  border-radius:22px !important; box-shadow:0 12px 34px rgba(12,47,36,.07);
+}
+.ag-body button { border-radius:13px; }
+@media(max-width:767px) {
+  .ag-body section { padding-left:20px !important; padding-right:20px !important; }
+  .ag-body h1 { font-size:clamp(2.25rem,10vw,3.5rem) !important; line-height:1.04 !important; }
+  .ag-body h2 { font-size:clamp(1.8rem,8vw,2.6rem) !important; }
+  .ag-site-nav .mx-auto { height:64px !important; }
+}
