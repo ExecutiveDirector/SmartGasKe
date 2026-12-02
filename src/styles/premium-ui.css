@@ -77,3 +77,24 @@ img { max-width: 100%; }
     transition-duration: .01ms !important;
   }
 }
+
+
+/* AQUAGAS 2.0 — unified premium design system across all customer routes */
+:root{--ag-navy:#071d2b;--ag-navy-soft:#0b2938;--ag-teal:#0b3b3b;--ag-emerald:#10b981;--ag-emerald-deep:#07865d;--ag-paper:#fff;--ag-cloud:#f3f6f5;--ag-copy:#142b35;--ag-subtle:#667983;--ag-stroke:#e2eae7;--ag-card-shadow:0 14px 40px rgba(7,29,43,.075)}
+html{background:var(--ag-cloud)}body{color:var(--ag-copy);background:var(--ag-cloud)}main{background:transparent}::selection{background:rgba(16,185,129,.22);color:var(--ag-navy)}
+.ag-site-nav{color:#e8f4f1!important;background:rgba(7,29,43,.97)!important;border-color:rgba(148,190,180,.16)!important;box-shadow:0 8px 28px rgba(3,17,26,.16)!important}
+.ag-site-nav .ag-nav-link{color:#c6d8d7!important}.ag-site-nav .ag-nav-link:hover,.ag-site-nav .ag-nav-link[aria-current=page]{color:#6ee7b7!important;background:rgba(16,185,129,.13)!important}
+.ag-site-nav .ag-nav-signin{color:#fff!important;background:#0e9f6e!important}.ag-site-nav .ag-nav-cart{color:#d7e8e7!important;border-color:rgba(193,218,211,.24)!important}.ag-site-nav .ag-nav-cart:hover{background:rgba(16,185,129,.12)!important;border-color:rgba(52,211,153,.5)!important}.ag-site-nav .ag-nav-menu{color:#e8f4f1!important;border-color:rgba(193,218,211,.24)!important}
+.ag-mobile-menu{background:#092535!important;border-color:rgba(193,218,211,.14)!important}.ag-mobile-menu a{color:#d8e7e5!important}.ag-mobile-menu a[aria-current=page]{color:#6ee7b7!important;background:rgba(16,185,129,.14)!important}
+.card,[class*=rounded-2xl][class*=bg-white],[class*=rounded-xl][class*=bg-white]{border-color:var(--ag-stroke)}.shadow-md,.shadow-lg{box-shadow:var(--ag-card-shadow)}
+.bg-blue-600,.bg-emerald-600,.bg-teal-600,.btn-primary{background-color:var(--ag-emerald-deep)!important}
+.hover\\:bg-blue-700:hover,.hover\\:bg-emerald-700:hover,.hover\\:bg-teal-700:hover{background-color:#056747!important}
+.text-blue-600,.text-blue-700{color:var(--ag-emerald-deep)!important}.border-blue-600{border-color:var(--ag-emerald-deep)!important}.ring-blue-500{--tw-ring-color:rgba(16,185,129,.35)!important}
+input,select,textarea{color:var(--ag-copy);border-color:#dce6e2;background:#fff}input::placeholder,textarea::placeholder{color:#91a0a5}label{color:#344b54}
+table{border-color:var(--ag-stroke)}thead{background:#f2f7f5;color:#29434a}tr{border-color:var(--ag-stroke)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(16,185,129,.35);outline-offset:2px}
+.bg-gray-50,.bg-slate-50{background-color:var(--ag-cloud)!important}.bg-slate-900{background-color:var(--ag-navy)!important}.bg-slate-800{background-color:#0b2938!important}
+.text-gray-900,.text-slate-900{color:var(--ag-copy)}.text-gray-600,.text-slate-600{color:#637780}.border-gray-200,.border-slate-200{border-color:var(--ag-stroke)}
+.product-card-wrap img,[class*=aspect-] img{background:#fff}.product-card-wrap [class*=aspect-]{background:linear-gradient(145deg,#f7faf9,#edf4f1)}
+@media(max-width:767px){body{padding-bottom:env(safe-area-inset-bottom)}main{min-width:0;overflow-x:clip}h1{font-size:clamp(2rem,8vw,3.2rem)}.ag-site-nav>div{min-height:64px}.ag-mobile-menu{box-shadow:0 18px 35px rgba(0,0,0,.25)}.fixed.bottom-0{padding-bottom:env(safe-area-inset-bottom)}.fixed.bottom-0>div:first-child{background:rgba(7,29,43,.97)!important;border-color:rgba(148,190,180,.18)!important}.fixed.bottom-0 nav a{color:#9eb7b5}.fixed.bottom-0 nav a.bg-emerald-50{background:rgba(16,185,129,.12)!important}.fixed.bottom-0 nav a.bg-emerald-50 span{color:#6ee7b7!important}.section{padding-top:44px;padding-bottom:44px}.overflow-x-auto{scrollbar-width:none}.overflow-x-auto::-webkit-scrollbar{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
