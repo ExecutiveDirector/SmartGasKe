@@ -25,8 +25,8 @@ export default function Navbar() {
   return (
     <nav className="ag-site-nav sticky top-0 z-50 border-b backdrop-blur-xl">
       <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline-emerald-600" aria-label="AquaGas home">
-          <img src="/logo.png" alt="AquaGas" className="h-10 w-auto object-contain sm:h-11" />
+        <Link href="/" className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-emerald-600" aria-label="AquaGas home">
+          <img src="/logo.png" alt="AquaGas" className="h-14 w-auto max-w-[190px] object-contain sm:h-16 sm:max-w-[230px]" />
         </Link>
 
         <div className="hidden items-center gap-1 lg:flex">
