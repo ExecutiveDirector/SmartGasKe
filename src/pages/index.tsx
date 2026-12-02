@@ -377,6 +377,18 @@ export default function Home() {
           border-color: rgba(255,255,255,0.06) !important;
         }
 
+        .ag-secondary-cta{transition:background .2s ease,border-color .2s ease,transform .2s ease}.ag-secondary-cta:hover{background:rgba(255,255,255,.09)!important;border-color:rgba(52,211,153,.45)!important;transform:translateY(-2px)}
+        .ag-delivery-card{position:relative;z-index:2;width:min(100%,390px);padding:20px;border:1px solid rgba(167,243,208,.18);border-radius:28px;background:linear-gradient(145deg,rgba(13,43,54,.96),rgba(5,24,37,.96));box-shadow:0 32px 90px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.07);transform:rotate(2deg)}
+        .ag-card-top{display:flex;align-items:center;gap:9px;color:#9bb6c5;font-size:10px;font-weight:800;letter-spacing:.14em}.ag-live-dot{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 12px #34d399}.ag-card-menu{margin-left:auto;letter-spacing:3px;color:#5f8092}
+        .ag-cylinder-stage{position:relative;height:285px;display:flex;align-items:center;justify-content:center;overflow:hidden}.ag-cylinder{position:relative;width:142px;height:218px;margin-top:30px;border-radius:38px 38px 25px 25px;background:linear-gradient(100deg,#087b5c,#10b981 28%,#087d60 68%,#064d45);box-shadow:inset 12px 0 20px rgba(255,255,255,.13),inset -14px 0 22px rgba(0,0,0,.2),0 28px 45px rgba(0,0,0,.3)}
+        .ag-cylinder-neck{position:absolute;top:-24px;left:48px;width:46px;height:30px;border-radius:8px 8px 2px 2px;background:linear-gradient(90deg,#9ca3af,#f8fafc,#64748b)}.ag-cylinder-valve{position:absolute;top:-31px;left:59px;width:24px;height:10px;border-radius:5px;background:#d1d5db;box-shadow:0 -7px 0 -2px #9ca3af}
+        .ag-cylinder-label{position:absolute;top:72px;left:15px;right:15px;height:88px;border-radius:13px;background:#f8fafc;color:#087b5c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 5px 16px rgba(0,0,0,.16)}.ag-cylinder-label strong{font-size:17px;line-height:.88;letter-spacing:.04em;text-align:center}.ag-cylinder-label small{margin-top:5px;font-size:7px;letter-spacing:.18em;font-weight:800}.ag-cylinder-shine{position:absolute;top:22px;left:18px;width:13px;height:160px;border-radius:50%;background:rgba(255,255,255,.12);filter:blur(5px)}.ag-cylinder-shadow{position:absolute;bottom:27px;width:190px;height:24px;border-radius:50%;background:rgba(0,0,0,.35);filter:blur(12px)}
+        .ag-floating-check,.ag-floating-time{position:absolute;display:flex;align-items:center;gap:8px;padding:11px 14px;border:1px solid rgba(167,243,208,.17);border-radius:13px;background:rgba(8,34,45,.92);color:#d9f7eb;font-size:11px;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.2)}.ag-floating-check{left:-27px;top:65px}.ag-floating-time{right:-25px;bottom:48px}.ag-floating-check svg,.ag-floating-time svg{color:#34d399}
+        .ag-card-bottom{display:flex;align-items:center;justify-content:space-between;padding:15px 2px 2px;border-top:1px solid rgba(255,255,255,.08);color:#effcf7}.ag-card-bottom div{display:flex;flex-direction:column;gap:4px}.ag-card-bottom strong{font-size:14px}.ag-card-bottom span{color:#8ba9b8;font-size:11px}.ag-card-arrow{display:flex;width:38px;height:38px;align-items:center;justify-content:center;border-radius:12px;background:#10b981;color:white!important}
+        .ag-art-glow{position:absolute;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,.23),rgba(16,185,129,0) 68%);filter:blur(8px)}.ag-orbit{position:absolute;border:1px solid rgba(52,211,153,.14);border-radius:50%;pointer-events:none}.ag-orbit-one{width:440px;height:440px}.ag-orbit-two{width:520px;height:520px;border-color:rgba(96,165,250,.10)}
+        nav.sticky{background:rgba(3,20,31,.94)!important;border-color:rgba(148,163,184,.14)!important;box-shadow:0 8px 30px rgba(0,0,0,.18)!important}nav.sticky a{color:#d9e8ef}nav.sticky a[aria-current="page"]{background:rgba(16,185,129,.14)!important;color:#6ee7b7!important}
+        @media(max-width:850px){.ag-hero-grid{grid-template-columns:1fr!important;gap:12px!important;padding:66px 22px 90px!important}.ag-hero-copy{text-align:center!important}.ag-hero-copy .hero-line-3{margin-left:auto!important;margin-right:auto!important}.ag-hero-copy .hero-ctas,.ag-hero-proof,.ag-hero-stats{justify-content:center!important}.ag-hero-art{min-height:390px!important}.ag-delivery-card{width:min(100%,350px)}.ag-floating-check{left:-10px}.ag-floating-time{right:-10px}}
+        @media(max-width:480px){.ag-hero-grid{padding-left:18px!important;padding-right:18px!important}.ag-hero-art{min-height:350px!important}.ag-delivery-card{padding:15px;border-radius:22px}.ag-cylinder-stage{height:250px}.ag-cylinder{transform:scale(.88)}.ag-orbit-one{width:340px;height:340px}.ag-orbit-two{width:390px;height:390px}.ag-floating-check,.ag-floating-time{font-size:10px;padding:9px 10px}.ag-hero-proof{gap:12px!important}}
         /* Scrollbar hide */
         .scrollbar-hide::-webkit-scrollbar { display: none; }
         .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
@@ -406,41 +418,46 @@ export default function Home() {
           <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', backgroundImage: 'linear-gradient(rgba(16,185,129,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.03) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
           <div style={{ position: 'absolute', top: 0, right: '30%', width: 1, height: '100%', background: 'linear-gradient(to bottom, transparent, rgba(16,185,129,0.15), transparent)', pointerEvents: 'none' }} />
 
-          <div style={{ position: 'relative', zIndex: 1, maxWidth: 900, padding: '0 24px', textAlign: 'center' }}>
-            <div className="hero-badge" style={{ opacity: 0, display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)', borderRadius: 100, padding: '6px 20px', marginBottom: 32 }}>
-              <span style={{ width: 7, height: 7, background: '#10b981', borderRadius: '50%', display: 'inline-block', boxShadow: '0 0 8px #10b981' }} />
-              <span style={{ color: '#10b981', fontSize: 13, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Fast Delivery · Nairobi & Beyond</span>
+          <div className="ag-hero-grid" style={{ position:'relative',zIndex:1,width:'100%',maxWidth:1180,padding:'72px 28px 96px',margin:'0 auto',display:'grid',gridTemplateColumns:'minmax(0,1.08fr) minmax(300px,.92fr)',alignItems:'center',gap:56 }}>
+            <div className="ag-hero-copy" style={{textAlign:'left'}}>
+              <div className="hero-badge" style={{opacity:0,display:'inline-flex',alignItems:'center',gap:8,background:'rgba(16,185,129,.1)',border:'1px solid rgba(16,185,129,.25)',borderRadius:100,padding:'7px 16px',marginBottom:26}}>
+                <span style={{width:7,height:7,background:'#10b981',borderRadius:'50%',display:'inline-block',boxShadow:'0 0 8px #10b981'}} />
+                <span style={{color:'#6ee7b7',fontSize:12,fontWeight:700,letterSpacing:'.1em',textTransform:'uppercase'}}>Fast delivery · Nairobi & beyond</span>
+              </div>
+              <h1 className="hero-line-1" style={{opacity:0,fontFamily:'var(--font-display)',fontSize:'clamp(42px,5.8vw,76px)',fontWeight:900,lineHeight:1.02,color:'#f0f6ff',margin:'0 0 6px',letterSpacing:'-.04em'}}>Gas delivered.</h1>
+              <h1 className="hero-line-2" style={{opacity:0,fontFamily:'var(--font-display)',fontSize:'clamp(42px,5.8vw,76px)',fontWeight:900,lineHeight:1.02,margin:'0 0 24px',letterSpacing:'-.04em'}}>
+                <span style={{WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',backgroundClip:'text',backgroundImage:'linear-gradient(110deg,#34d399 0%,#10b981 55%,#60a5fa 100%)'}}>Life made easier.</span>
+              </h1>
+              <p className="hero-line-3" style={{opacity:0,fontSize:'clamp(16px,1.7vw,19px)',color:'#a7bfd0',lineHeight:1.75,maxWidth:540,margin:'0 0 34px',fontWeight:400}}>Order LPG cylinders and everyday kitchen essentials from trusted outlets near you. Simple ordering, clear prices and convenient doorstep delivery.</p>
+              <div className="hero-ctas" style={{opacity:0,display:'flex',gap:12,justifyContent:'flex-start',flexWrap:'wrap'}}>
+                <Link href="/shop" className="btn-glow-green" style={{display:'inline-flex',alignItems:'center',gap:10,color:'#fff',padding:'15px 25px',borderRadius:13,fontWeight:700,fontSize:15,textDecoration:'none'}}><Flame size={18}/> Shop gas & essentials <ArrowRight size={16}/></Link>
+                <Link href="/shop" className="ag-secondary-cta" style={{display:'inline-flex',alignItems:'center',gap:10,color:'#d7e7f1',padding:'14px 22px',borderRadius:13,fontWeight:600,fontSize:15,textDecoration:'none',border:'1px solid rgba(148,163,184,.28)',background:'rgba(255,255,255,.035)'}}><MapPin size={17}/> Find an outlet</Link>
+              </div>
+              <div className="ag-hero-proof" style={{display:'flex',alignItems:'center',gap:22,marginTop:34,flexWrap:'wrap'}}>
+                <span style={{color:'#9fb6c8',fontSize:13,display:'inline-flex',alignItems:'center',gap:7}}><Shield size={15} color="#34d399"/> Trusted outlet network</span>
+                <span style={{color:'#9fb6c8',fontSize:13,display:'inline-flex',alignItems:'center',gap:7}}><Clock size={15} color="#34d399"/> Convenient delivery</span>
+              </div>
+              <div className="ag-hero-stats" style={{display:'flex',alignItems:'center',gap:30,marginTop:42,flexWrap:'wrap'}}>
+                {[
+                  {num:`${vendors.length}+`,label:'Active outlets'},
+                  {num:'2hrs',label:'Avg delivery'},
+                  {num:'4.8★',label:'Customer rating'},
+                ].map(item=><div key={item.label} style={{textAlign:'left'}}><p style={{fontFamily:'var(--font-display)',fontSize:25,fontWeight:700,color:'#f0f6ff',margin:0,lineHeight:1}}>{item.num}</p><p style={{fontSize:11,color:'#7896aa',margin:'6px 0 0',textTransform:'uppercase',letterSpacing:'.08em'}}>{item.label}</p></div>)}
+              </div>
             </div>
-            <h1 className="hero-line-1" style={{ opacity: 0, fontFamily: 'var(--font-display)', fontSize: 'clamp(42px, 7vw, 88px)', fontWeight: 900, lineHeight: 1.05, color: '#f0f6ff', margin: '0 0 8px', letterSpacing: '-0.03em' }}>
-              Kenya's Fastest
-            </h1>
-            <h1 className="hero-line-2" style={{ opacity: 0, fontFamily: 'var(--font-display)', fontSize: 'clamp(42px, 7vw, 88px)', fontWeight: 900, lineHeight: 1.05, margin: '0 0 28px', letterSpacing: '-0.03em' }}>
-              <span style={{ WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', backgroundImage: 'linear-gradient(135deg, #10b981 0%, #3b82f6 100%)' }}>
-                Gas Delivery
-              </span>
-            </h1>
-            <p className="hero-line-3" style={{ opacity: 0, fontSize: 'clamp(16px, 2vw, 20px)', color: 'var(--text-muted)', lineHeight: 1.7, maxWidth: 600, margin: '0 auto 48px', fontWeight: 400 }}>
-              Order LPG cylinders from verified outlets near you. Safe, affordable, and at your doorstep in under 2 hours.
-            </p>
-            <div className="hero-ctas" style={{ opacity: 0, display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <Link href="/shop" className="btn-glow-green" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, color: '#fff', padding: '16px 36px', borderRadius: 14, fontWeight: 700, fontSize: 16, textDecoration: 'none', letterSpacing: '-0.01em' }}>
-                <Flame size={18} /> Order Gas Now <ArrowRight size={16} />
-              </Link>
-              <Link href="/shop" className="btn-glow-blue" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, color: '#fff', padding: '16px 36px', borderRadius: 14, fontWeight: 600, fontSize: 16, textDecoration: 'none', letterSpacing: '-0.01em' }}>
-                <MapPin size={18} /> Find Near Me
-              </Link>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 32, marginTop: 56, flexWrap: 'wrap' }}>
-              {[
-                { num: `${vendors.length || '20'}+`, label: 'Active Outlets' },
-                { num: '2hrs', label: 'Avg Delivery' },
-                { num: '4.8★', label: 'Customer Rating' },
-              ].map((item) => (
-                <div key={item.label} style={{ textAlign: 'center' }}>
-                  <p style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 700, color: '#f0f6ff', margin: 0, lineHeight: 1 }}>{item.num}</p>
-                  <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{item.label}</p>
+            <div className="ag-hero-art" aria-label="AquaGas delivery illustration" style={{position:'relative',minHeight:440,display:'flex',alignItems:'center',justifyContent:'center'}}>
+              <div className="ag-art-glow"/>
+              <div className="ag-delivery-card">
+                <div className="ag-card-top"><span className="ag-live-dot"/> AQUAGAS DELIVERY <span className="ag-card-menu">•••</span></div>
+                <div className="ag-cylinder-stage">
+                  <div className="ag-cylinder-shadow"/>
+                  <div className="ag-cylinder"><div className="ag-cylinder-neck"/><div className="ag-cylinder-valve"/><div className="ag-cylinder-label"><Flame size={30}/><strong>AQUA<br/>GAS</strong><small>COOKING GAS</small></div><div className="ag-cylinder-shine"/></div>
+                  <div className="ag-floating-check"><Shield size={17}/> Trusted supply</div>
+                  <div className="ag-floating-time"><Clock size={16}/> Convenient delivery</div>
                 </div>
-              ))}
+                <div className="ag-card-bottom"><div><strong>Gas for your home</strong><span>Order from a nearby outlet</span></div><span className="ag-card-arrow"><ArrowRight size={18}/></span></div>
+              </div>
+              <div className="ag-orbit ag-orbit-one"/><div className="ag-orbit ag-orbit-two"/>
             </div>
           </div>
 
