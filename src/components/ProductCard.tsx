@@ -3,6 +3,7 @@
 // Fully Featured — No Image Cropping Version
 // ============================================================
 
+import { classifyProduct } from '@/lib/utils/productKind';
 import LogoLoader from '@/components/ui/LogoLoader';
 import { Product, Outlet } from '@/lib/types';
 import { useCart } from '@/lib/hooks/useCart';
@@ -136,6 +137,8 @@ export default function ProductCard({
   const isOutOfStock = product.stock === 0;
 
   const isLowStock = product.stock > 0 && product.stock <= 10;
+  const kind = classifyProduct({ name: product.name, category: typeof product.category === 'string' ? product.category : undefined, description: product.description });
+  const kindLabel = kind === 'Refill' || kind === 'New Cylinder' ? kind : null;
 
   // ── COMPACT CARD ───────────────────────────────────────
   if (compact) {
@@ -159,6 +162,11 @@ export default function ProductCard({
 
           {/* Top-left badges */}
           <div className="absolute top-2 left-2 flex flex-col items-start gap-1 pointer-events-none">
+            {kindLabel && (
+              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shadow ${kindLabel === 'Refill' ? 'bg-sky-600 text-white' : 'bg-orange-500 text-white'}`}>
+                {kindLabel}
+              </span>
+            )}
             {product.featured && (
               <span className="flex items-center gap-1 bg-emerald-500 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full shadow">
                 <Award size={9} />
