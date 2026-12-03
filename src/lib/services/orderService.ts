@@ -48,12 +48,14 @@ class OrderService {
     return response;
   }
 
-  /**
-   * Rate an order
-   */
-  async rateOrder(orderId: string, rating: number, review?: string) {
-    const response = await orderApi.rateOrder(orderId, rating, review);
-    return response;
+  /** What can be rated on this order (shop, rider, overall service). */
+  async getReviewable(orderId: string) {
+    return orderApi.getReviewable(orderId);
+  }
+
+  /** Submit a single rating for an order. */
+  async submitReview(payload: Parameters<typeof orderApi.submitReview>[0]) {
+    return orderApi.submitReview(payload);
   }
 
   /**

@@ -641,6 +641,13 @@ export const productService = {
 // ============================================================
 // Order Service
 // ============================================================
+export interface ReviewableTarget { id: number; name: string; alreadyReviewed: boolean }
+export interface ReviewableOrder {
+  orderId: number; orderStatus: string; canReview: boolean;
+  vendor: ReviewableTarget | null; outlet: ReviewableTarget | null; rider: ReviewableTarget | null;
+  products: ReviewableTarget[]; platform: { alreadyReviewed: boolean };
+}
+
 export const orderService = {
   createOrder: async (orderData: CreateOrderData): Promise<ApiResponse<Order>> => {
     const response = await api.post<ApiResponse<Order>>('/orders/draft', orderData);
@@ -677,15 +684,21 @@ export const orderService = {
     return response.data;
   },
 
-  rateOrder: async (
-    orderId: string,
-    rating: number,
-    review?: string
-  ): Promise<ApiResponse<null>> => {
-    const response = await api.post<ApiResponse<null>>(
-      `/orders/${orderId}/rate`,
-      { rating, review }
-    );
+  /** What the signed-in customer can rate on a delivered order. */
+  getReviewable: async (orderId: string): Promise<ReviewableOrder> => {
+    const response = await api.get<ReviewableOrder>(`/reviews/reviewable/${orderId}`);
+    return response.data;
+  },
+
+  /** Submit one rating (shop, outlet, rider or platform) for an order. */
+  submitReview: async (payload: {
+    orderId: string;
+    reviewType: 'vendor' | 'outlet' | 'rider' | 'product' | 'platform';
+    targetId?: number | null;
+    overallRating: number;
+    text?: string;
+  }) => {
+    const response = await api.post(`/reviews`, payload);
     return response.data;
   },
 };
