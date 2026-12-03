@@ -677,15 +677,27 @@ export const orderService = {
     return response.data;
   },
 
-  rateOrder: async (
-    orderId: string,
-    rating: number,
-    review?: string
-  ): Promise<ApiResponse<null>> => {
-    const response = await api.post<ApiResponse<null>>(
-      `/orders/${orderId}/rate`,
-      { rating, review }
-    );
+  // Backend: GET /reviews/reviewable/:orderId -> what can be rated for this order
+  getReviewable: async (orderId: string) => {
+    const response = await api.get(`/reviews/reviewable/${encodeURIComponent(orderId)}`);
+    return response.data as {
+      canReview: boolean;
+      vendor: { id: number; name: string; alreadyReviewed: boolean } | null;
+      outlet: { id: number; name: string; alreadyReviewed: boolean } | null;
+      rider: { id: number; name: string; alreadyReviewed: boolean } | null;
+      platform: { alreadyReviewed: boolean };
+    };
+  },
+
+  // Backend: POST /reviews (one review per target)
+  submitReview: async (data: {
+    orderId: string;
+    reviewType: 'vendor' | 'outlet' | 'rider' | 'platform';
+    targetId?: number;
+    overallRating: number;
+    text?: string;
+  }) => {
+    const response = await api.post('/reviews', data);
     return response.data;
   },
 };

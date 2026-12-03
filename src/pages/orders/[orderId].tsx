@@ -41,8 +41,11 @@ export default function OrderDetailPage() {
   const [hasGuestAccess, setHasGuestAccess] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [showRatingModal, setShowRatingModal] = useState(false);
-  const [rating, setRating] = useState(5);
   const [review, setReview] = useState('');
+  const [targets, setTargets] = useState<{ key: string; type: 'vendor' | 'outlet' | 'rider' | 'platform'; id?: number; label: string; name: string }[]>([]);
+  const [ratings, setRatings] = useState<Record<string, number>>({});
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [submittingRating, setSubmittingRating] = useState(false);
 
   // A guest may view only the order for which checkout stored a scoped token.
   // The API request interceptor sends that token as x-order-token.
@@ -103,18 +106,57 @@ export default function OrderDetailPage() {
     }
   };
 
+  const openRating = async () => {
+    if (!order) return;
+    setShowRatingModal(true);
+    setReviewLoading(true);
+    setRatings({});
+    try {
+      const r = await orderService.getReviewable(order.id);
+      const list: typeof targets = [];
+      if (r.outlet && !r.outlet.alreadyReviewed) list.push({ key: 'outlet', type: 'outlet', id: r.outlet.id, label: 'Outlet', name: r.outlet.name });
+      if (r.rider && !r.rider.alreadyReviewed) list.push({ key: 'rider', type: 'rider', id: r.rider.id, label: 'Delivery rider', name: r.rider.name });
+      if (r.platform && !r.platform.alreadyReviewed) list.push({ key: 'platform', type: 'platform', label: 'AquaGas', name: 'Overall experience' });
+      setTargets(list);
+    } catch (error: any) {
+      toast.error(error?.error || error?.message || 'Could not load rating options');
+      setShowRatingModal(false);
+    } finally {
+      setReviewLoading(false);
+    }
+  };
+
   const handleSubmitRating = async () => {
     if (!order) return;
-
-    try {
-      await orderService.rateOrder(order.id, rating, review);
+    const chosen = targets.filter((t) => ratings[t.key] > 0);
+    if (chosen.length === 0) {
+      toast.error('Tap the stars to rate at least one item');
+      return;
+    }
+    setSubmittingRating(true);
+    let ok = 0;
+    let lastError = '';
+    for (const [i, t] of chosen.entries()) {
+      try {
+        await orderService.submitReview({
+          orderId: order.id,
+          reviewType: t.type,
+          targetId: t.id,
+          overallRating: ratings[t.key],
+          text: i === 0 && review.trim() ? review.trim() : undefined,
+        });
+        ok++;
+      } catch (error: any) {
+        lastError = error?.error || error?.message || 'Failed to submit rating';
+      }
+    }
+    setSubmittingRating(false);
+    if (ok > 0) {
       toast.success('Thank you for your feedback!');
       setShowRatingModal(false);
-      setRating(5);
       setReview('');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to submit rating');
     }
+    if (ok < chosen.length) toast.error(lastError);
   };
 
   const getStatusColor = (status: OrderStatus) => {
@@ -266,7 +308,7 @@ export default function OrderDetailPage() {
             {isAuthenticated && order.status === 'delivered' && (
               <div className="mt-4">
                 <button
-                  onClick={() => setShowRatingModal(true)}
+                  onClick={openRating}
                   className="bg-yellow-500 text-white px-6 py-2 rounded-lg hover:bg-yellow-600 transition flex items-center gap-2"
                 >
                   <Star size={18} />
@@ -408,49 +450,57 @@ export default function OrderDetailPage() {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-2xl max-w-md w-full p-8">
             <h2 className="text-2xl font-bold text-gray-800 mb-4">Rate Your Order</h2>
-            <p className="text-gray-600 mb-6">How was your experience?</p>
-
-            {/* Star Rating */}
-            <div className="flex items-center justify-center gap-2 mb-6">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  onClick={() => setRating(star)}
-                  className="transition-transform hover:scale-110"
-                >
-                  <Star
-                    size={40}
-                    className={
-                      star <= rating
-                        ? 'fill-yellow-400 text-yellow-400'
-                        : 'text-gray-300'
-                    }
+            {reviewLoading ? (
+              <p className="text-gray-500 py-8 text-center">Loading…</p>
+            ) : targets.length === 0 ? (
+              <p className="text-gray-600 py-6">You have already rated everything for this order. Thank you!</p>
+            ) : (
+              <>
+                <p className="text-gray-600 mb-4">How was your experience?</p>
+                <div className="space-y-4 mb-5">
+                  {targets.map((t) => (
+                    <div key={t.key} className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-gray-800">{t.label}</p>
+                        <p className="text-xs text-gray-500 truncate">{t.name}</p>
+                      </div>
+                      <div className="flex gap-1 flex-shrink-0">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            aria-label={`${star} star${star > 1 ? 's' : ''} for ${t.label}`}
+                            onClick={() => setRatings((r) => ({ ...r, [t.key]: star }))}
+                            className="transition-transform hover:scale-110"
+                          >
+                            <Star size={28} className={star <= (ratings[t.key] || 0) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mb-6">
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Comment (optional)</label>
+                  <textarea
+                    rows={3}
+                    value={review}
+                    onChange={(e) => setReview(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                    placeholder="Tell us about your experience..."
                   />
-                </button>
-              ))}
-            </div>
-
-            {/* Review Text */}
-            <div className="mb-6">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Your Review (Optional)
-              </label>
-              <textarea
-                rows={4}
-                value={review}
-                onChange={(e) => setReview(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                placeholder="Tell us about your experience..."
-              />
-            </div>
+                </div>
+              </>
+            )}
 
             {/* Buttons */}
             <div className="flex items-center gap-3">
               <button
                 onClick={handleSubmitRating}
-                className="flex-1 bg-emerald-600 text-white py-3 rounded-lg hover:bg-emerald-700 transition font-semibold"
+                disabled={submittingRating || reviewLoading || targets.length === 0}
+                className="flex-1 disabled:opacity-50 bg-emerald-600 text-white py-3 rounded-lg hover:bg-emerald-700 transition font-semibold"
               >
-                Submit Rating
+                {submittingRating ? 'Submitting…' : 'Submit Rating'}
               </button>
               <button
                 onClick={() => setShowRatingModal(false)}
