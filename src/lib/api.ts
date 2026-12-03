@@ -694,42 +694,57 @@ export const orderService = {
 // Wallet Service
 // ============================================================
 export const walletService = {
+  // Backend: GET /payments/wallet/balance -> { wallet: { balance, pending_balance, ... } }
   getBalance: async (): Promise<ApiResponse<{ balance: number }>> => {
-    const response = await api.get<ApiResponse<{ balance: number }>>(
-      '/wallet/balance'
-    );
-    return response.data;
+    const response = await api.get('/payments/wallet/balance');
+    const w = response.data?.wallet ?? response.data ?? {};
+    const balance = Number(w.balance);
+    return { data: { balance: Number.isFinite(balance) ? balance : 0 } } as ApiResponse<{ balance: number }>;
   },
 
+  // Backend: GET /payments/wallet/history -> { transactions, total, page, pages }
   getTransactions: async (params?: {
     page?: number;
     limit?: number;
   }): Promise<PaginatedResponse<WalletTransaction>> => {
-    const response = await api.get<PaginatedResponse<WalletTransaction>>(
-      '/wallet/transactions',
-      { params }
-    );
-    return response.data;
+    const response = await api.get('/payments/wallet/history', { params });
+    const rows: any[] = response.data?.transactions ?? [];
+    const CREDITS = ['credit', 'cashback', 'refund', 'release'];
+    const data: WalletTransaction[] = rows.map((r) => ({
+      id: String(r.wallet_transaction_id ?? r.id),
+      user_id: String(r.user_id ?? ''),
+      amount: Number(r.amount) || 0,
+      type: CREDITS.includes(r.transaction_type) ? 'credit' : 'debit',
+      description: r.description || String(r.reference_type || r.transaction_type || '').replace(/_/g, ' '),
+      balance_after: Number(r.new_balance) || 0,
+      created_at: r.created_at,
+    }));
+    return {
+      data,
+      pagination: { page: response.data?.page ?? 1, pages: response.data?.pages ?? 1, total: response.data?.total ?? data.length },
+    } as unknown as PaginatedResponse<WalletTransaction>;
   },
 
+  // Backend: POST /payments/wallet/topup -> { payment: { redirect_url, order_tracking_id } }
+  // The customer pays on Pesapal's page and is credited once Pesapal confirms.
   addMoney: async (
     data: AddMoneyData
-  ): Promise<ApiResponse<WalletTransaction>> => {
-    const response = await api.post<ApiResponse<WalletTransaction>>(
-      '/wallet/add-money',
-      data
-    );
+  ): Promise<{ redirect_url: string; order_tracking_id?: string }> => {
+    const response = await api.post('/payments/wallet/topup', { amount: data.amount });
+    const payment = response.data?.payment;
+    if (!payment?.redirect_url) throw new Error('Could not start the top-up. Please try again.');
+    return payment;
+  },
+
+  // Settles a finished top-up (idempotent) and reports Pesapal's status.
+  checkTopup: async (orderTrackingId: string) => {
+    const response = await api.get(`/payments/status/${encodeURIComponent(orderTrackingId)}`);
     return response.data;
   },
 
-  withdrawMoney: async (
-    amount: number,
-    bankDetails: any
-  ): Promise<ApiResponse<WalletTransaction>> => {
-    const response = await api.post<ApiResponse<WalletTransaction>>(
-      '/wallet/withdraw',
-      { amount, bank_details: bankDetails }
-    );
+  // Withdrawals are not available yet on the backend (returns 501).
+  withdrawMoney: async (amount: number, bankDetails: any) => {
+    const response = await api.post('/payments/wallet/withdraw', { amount, mpesa_phone_number: bankDetails?.phone });
     return response.data;
   },
 };
