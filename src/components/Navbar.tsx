@@ -16,6 +16,7 @@ export default function Navbar() {
     { href: '/shop', label: 'Shop' },
     { href: '/about', label: 'About' },
     { href: '/how-it-works', label: 'How It Works' },
+    { href: '/blog', label: 'Blog' },
     { href: '/contact', label: 'Contact' },
   ];
 

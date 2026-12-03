@@ -432,6 +432,9 @@ export default function Home() {
         .ag-home-shell .ag-home-statband .stat-card p:first-child{color:#123d30!important}
         .ag-home-shell .ag-home-statband .stat-card p:last-child{color:#6c7c73!important}
         .ag-home-shell .ag-home-content{background:#f7f8f2!important}
+        .ag-home-shell .ag-home-tabs{border-bottom-color:#dbe5dc!important}
+        .ag-home-shell .ag-home-tabs .tab-inactive{color:#4d6358!important}
+        .ag-home-shell .ag-home-tabs .tab-active{color:#0b6b46!important;border-bottom:2px solid #10b981!important}
         .ag-home-shell .ag-home-content h2{color:#173d2e!important}
         .ag-home-shell .ag-home-content p{color:#6c7c73!important}
 
@@ -485,9 +488,8 @@ export default function Home() {
               </div>
               <div className="ag-hero-stats" style={{display:'flex',alignItems:'center',gap:30,marginTop:42,flexWrap:'wrap'}}>
                 {[
-                  {num:`${vendors.length}+`,label:'Active outlets'},
-                  {num:'2hrs',label:'Avg delivery'},
-                  {num:'4.8★',label:'Customer rating'},
+                  // Only real numbers: hidden until outlets have loaded
+                  ...(vendors.length > 0 ? [{num:`${vendors.length}+`,label:'Active outlets'}] : []),
                 ].map(item=><div key={item.label} style={{textAlign:'left'}}><p style={{fontFamily:'var(--font-display)',fontSize:25,fontWeight:700,color:'#f0f6ff',margin:0,lineHeight:1}}>{item.num}</p><p style={{fontSize:11,color:'#7896aa',margin:'6px 0 0',textTransform:'uppercase',letterSpacing:'.08em'}}>{item.label}</p></div>)}
               </div>
             </div>
@@ -522,7 +524,7 @@ export default function Home() {
                 <ShoppingBag size={26} color="#10b981" />
               </div>
               <div>
-                <p style={{ fontFamily: 'var(--font-display)', fontSize: 34, fontWeight: 700, color: '#f0f6ff', margin: 0, lineHeight: 1 }}>{vendors.length || 0}+</p>
+                <p style={{ fontFamily: 'var(--font-display)', fontSize: 34, fontWeight: 700, color: '#f0f6ff', margin: 0, lineHeight: 1 }}>{vendors.length > 0 ? `${vendors.length}+` : '—'}</p>
                 <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '5px 0 0', fontWeight: 500 }}>Active Outlets</p>
               </div>
             </div>
@@ -531,8 +533,8 @@ export default function Home() {
                 <Zap size={26} color="#3b82f6" />
               </div>
               <div>
-                <p style={{ fontFamily: 'var(--font-display)', fontSize: 34, fontWeight: 700, color: '#f0f6ff', margin: 0, lineHeight: 1 }}>{'< 2hrs'}</p>
-                <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '5px 0 0', fontWeight: 500 }}>Lightning Delivery</p>
+                <p style={{ fontFamily: 'var(--font-display)', fontSize: 34, fontWeight: 700, color: '#f0f6ff', margin: 0, lineHeight: 1 }}>Fast</p>
+                <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '5px 0 0', fontWeight: 500 }}>Doorstep Delivery</p>
               </div>
             </div>
             <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.08), rgba(16,185,129,0.02))', border: '1px solid rgba(16,185,129,0.18)', borderRadius: 20, padding: '28px 28px', display: 'flex', alignItems: 'center', gap: 20 }}>
@@ -540,8 +542,8 @@ export default function Home() {
                 <Shield size={26} color="#10b981" />
               </div>
               <div>
-                <p style={{ fontFamily: 'var(--font-display)', fontSize: 34, fontWeight: 700, color: '#f0f6ff', margin: 0, lineHeight: 1 }}>100%</p>
-                <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '5px 0 0', fontWeight: 500 }}>Safe & Certified</p>
+                <p style={{ fontFamily: 'var(--font-display)', fontSize: 34, fontWeight: 700, color: '#f0f6ff', margin: 0, lineHeight: 1 }}>Verified</p>
+                <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '5px 0 0', fontWeight: 500 }}>Trusted Outlets</p>
               </div>
             </div>
             <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(59,130,246,0.08), rgba(59,130,246,0.02))', border: '1px solid rgba(59,130,246,0.18)', borderRadius: 20, padding: '28px 28px', display: 'flex', alignItems: 'center', gap: 20 }}>
@@ -649,7 +651,7 @@ export default function Home() {
             </div>
 
             {/* Tabs */}
-            <div style={{ display: 'flex', gap: 0, borderBottom: '1px solid rgba(255,255,255,0.08)', marginBottom: 32 }}>
+            <div className="ag-home-tabs" style={{ display: 'flex', gap: 0, borderBottom: '1px solid rgba(255,255,255,0.08)', marginBottom: 32 }}>
               {[
                 { id: 'outlets', label: 'Shop by Outlet', icon: <Store size={15} /> },
                 { id: 'vendors', label: 'All Vendors', icon: <Package size={15} /> },
