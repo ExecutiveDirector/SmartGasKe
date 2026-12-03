@@ -16,11 +16,7 @@ export default function Navbar() {
     { href: '/shop', label: 'Shop' },
     { href: '/about', label: 'About' },
     { href: '/how-it-works', label: 'How It Works' },
-    { href: '/founder', label: 'Founder' },
-    { href: '/technology', label: 'Technology' },
     { href: '/blog', label: 'Blog' },
-    { href: '/investors', label: 'Investors' },
-    { href: '/partners', label: 'Partners' },
     { href: '/contact', label: 'Contact' },
   ];
 
@@ -28,7 +24,7 @@ export default function Navbar() {
     href === '/' ? router.pathname === '/' : router.pathname === href || router.pathname.startsWith(`${href}/`);
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-emerald-950/5 bg-white/95 shadow-[0_4px_24px_rgba(16,37,31,0.05)] backdrop-blur-xl">
+    <nav className="ag-site-nav sticky top-0 z-50 border-b backdrop-blur-xl">
       <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline-emerald-600" aria-label="AquaGas home">
           <img src="/logo.png" alt="AquaGas" className="h-10 w-auto object-contain sm:h-11" />
@@ -40,7 +36,7 @@ export default function Navbar() {
               key={link.href}
               href={link.href}
               aria-current={isActive(link.href) ? 'page' : undefined}
-              className={`rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+              className={`ag-nav-link rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors ${
                 isActive(link.href)
                   ? 'bg-emerald-50 text-emerald-800'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-emerald-700'
@@ -52,7 +48,7 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <Link href="/shop/cart" aria-label={`Shopping cart, ${itemCount} items`} className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700">
+          <Link href="/shop/cart" aria-label={`Shopping cart, ${itemCount} items`} className="ag-nav-cart relative flex h-10 w-10 items-center justify-center rounded-full border transition">
             <ShoppingCart size={19} />
             {itemCount > 0 && (
               <span className="absolute -right-1 -top-1 flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-white bg-emerald-600 px-1 text-[10px] font-bold text-white">
@@ -67,7 +63,7 @@ export default function Navbar() {
               <span className="max-w-[110px] truncate">{user?.name || 'My Account'}</span>
             </Link>
           ) : (
-            <Link href="/account/login" className="hidden rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 hover:shadow-md sm:inline-flex">
+            <Link href="/account/login" className="ag-nav-signin hidden rounded-full px-5 py-2.5 text-sm font-bold shadow-sm transition hover:shadow-md sm:inline-flex">
               Sign in
             </Link>
           )}
@@ -75,7 +71,7 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() => setIsOpen((open) => !open)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-700 transition hover:bg-slate-50 lg:hidden"
+            className="ag-nav-menu flex h-10 w-10 items-center justify-center rounded-full border transition lg:hidden"
             aria-label={isOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={isOpen}
             aria-controls="mobile-navigation"
@@ -86,7 +82,7 @@ export default function Navbar() {
       </div>
 
       {isOpen && (
-        <div id="mobile-navigation" className="border-t border-slate-100 bg-white px-4 pb-5 pt-3 shadow-lg lg:hidden">
+        <div id="mobile-navigation" className="ag-mobile-menu border-t px-4 pb-5 pt-3 lg:hidden">
           <div className="mx-auto grid max-w-7xl gap-1">
             {navLinks.map((link) => (
               <Link
@@ -94,7 +90,7 @@ export default function Navbar() {
                 href={link.href}
                 onClick={() => setIsOpen(false)}
                 aria-current={isActive(link.href) ? 'page' : undefined}
-                className={`rounded-xl px-4 py-3 text-sm font-semibold transition ${
+                className={`ag-nav-link rounded-xl px-4 py-3 text-sm font-semibold transition ${
                   isActive(link.href) ? 'bg-emerald-50 text-emerald-800' : 'text-slate-700 hover:bg-slate-50'
                 }`}
               >

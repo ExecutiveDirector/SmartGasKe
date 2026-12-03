@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { CATEGORIES } from '@/lib/blogData';
 
 const ag = {
-  forestDk: '#072A1E',
-  gold: '#C9A44A',
-  flame: '#E8621A',
+  forestDk: '#071D2B',
+  gold: '#34D399',
+  flame: '#10B981',
 };
 
 export default function BlogFooter() {

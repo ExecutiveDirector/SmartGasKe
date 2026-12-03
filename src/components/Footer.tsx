@@ -21,7 +21,7 @@ export default function Footer() {
   };
 
   return (
-    <footer className="bg-slate-900 text-slate-400">
+    <footer className="ag-site-footer bg-slate-900 text-slate-400">
 
       {/* ── Newsletter ─────────────────────────────────── */}
       <div className="border-b border-slate-800">

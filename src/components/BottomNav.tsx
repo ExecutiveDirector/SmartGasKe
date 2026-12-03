@@ -50,7 +50,7 @@ export default function BottomNav() {
     <div className="fixed bottom-0 inset-x-0 z-50">
 
       {/* BACKDROP */}
-      <div className="absolute inset-0 bg-white/95 backdrop-blur-2xl border-t border-gray-200/80 shadow-[0_-10px_40px_rgba(0,0,0,0.08)]" />
+      <div className="absolute inset-0 bg-[#071d2b]/95 backdrop-blur-2xl border-t border-emerald-100/10 shadow-[0_-10px_40px_rgba(0,0,0,0.22)]" />
 
       {/* SAFE AREA CONTAINER */}
       <div className="relative">
