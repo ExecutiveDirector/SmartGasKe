@@ -41,8 +41,12 @@ export default function OrderDetailPage() {
   const [hasGuestAccess, setHasGuestAccess] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [showRatingModal, setShowRatingModal] = useState(false);
-  const [rating, setRating] = useState(5);
   const [review, setReview] = useState('');
+  // One star row per thing the customer can still rate on this order.
+  const [targets, setTargets] = useState<{ key: string; label: string; reviewType: 'vendor' | 'outlet' | 'rider' | 'platform'; targetId: number | null }[]>([]);
+  const [ratings, setRatings] = useState<Record<string, number>>({});
+  const [loadingTargets, setLoadingTargets] = useState(false);
+  const [submittingRating, setSubmittingRating] = useState(false);
 
   // A guest may view only the order for which checkout stored a scoped token.
   // The API request interceptor sends that token as x-order-token.
@@ -103,18 +107,53 @@ export default function OrderDetailPage() {
     }
   };
 
-  const handleSubmitRating = async () => {
+  const openRatingModal = async () => {
     if (!order) return;
-
+    setShowRatingModal(true);
+    setLoadingTargets(true);
     try {
-      await orderService.rateOrder(order.id, rating, review);
+      const r = await orderService.getReviewable(order.id);
+      const list: typeof targets = [];
+      if (r.vendor && !r.vendor.alreadyReviewed) list.push({ key: 'vendor', label: `Shop: ${r.vendor.name}`, reviewType: 'vendor', targetId: r.vendor.id });
+      else if (r.outlet && !r.outlet.alreadyReviewed) list.push({ key: 'outlet', label: `Outlet: ${r.outlet.name}`, reviewType: 'outlet', targetId: r.outlet.id });
+      if (r.rider && !r.rider.alreadyReviewed) list.push({ key: 'rider', label: `Delivery: ${r.rider.name || 'your rider'}`, reviewType: 'rider', targetId: r.rider.id });
+      if (!r.platform.alreadyReviewed) list.push({ key: 'platform', label: 'AquaGas overall service', reviewType: 'platform', targetId: null });
+      setTargets(list);
+      setRatings(Object.fromEntries(list.map((t) => [t.key, 5])));
+    } catch (error: any) {
+      toast.error(error?.response?.data?.error || error.message || 'Could not load rating options');
+      setShowRatingModal(false);
+    } finally {
+      setLoadingTargets(false);
+    }
+  };
+
+  const handleSubmitRating = async () => {
+    if (!order || targets.length === 0) return;
+    setSubmittingRating(true);
+    let done = 0;
+    let lastError = '';
+    for (const t of targets) {
+      try {
+        await orderService.submitReview({
+          orderId: order.id,
+          reviewType: t.reviewType,
+          targetId: t.targetId,
+          overallRating: ratings[t.key] ?? 5,
+          text: review.trim() || undefined,
+        });
+        done += 1;
+      } catch (error: any) {
+        lastError = error?.response?.data?.error || error.message || 'Failed to submit rating';
+      }
+    }
+    setSubmittingRating(false);
+    if (done > 0) {
       toast.success('Thank you for your feedback!');
       setShowRatingModal(false);
-      setRating(5);
       setReview('');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to submit rating');
     }
+    if (lastError) toast.error(lastError);
   };
 
   const getStatusColor = (status: OrderStatus) => {
@@ -266,7 +305,7 @@ export default function OrderDetailPage() {
             {isAuthenticated && order.status === 'delivered' && (
               <div className="mt-4">
                 <button
-                  onClick={() => setShowRatingModal(true)}
+                  onClick={openRatingModal}
                   className="bg-yellow-500 text-white px-6 py-2 rounded-lg hover:bg-yellow-600 transition flex items-center gap-2"
                 >
                   <Star size={18} />
@@ -410,25 +449,28 @@ export default function OrderDetailPage() {
             <h2 className="text-2xl font-bold text-gray-800 mb-4">Rate Your Order</h2>
             <p className="text-gray-600 mb-6">How was your experience?</p>
 
-            {/* Star Rating */}
-            <div className="flex items-center justify-center gap-2 mb-6">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  onClick={() => setRating(star)}
-                  className="transition-transform hover:scale-110"
-                >
-                  <Star
-                    size={40}
-                    className={
-                      star <= rating
-                        ? 'fill-yellow-400 text-yellow-400'
-                        : 'text-gray-300'
-                    }
-                  />
-                </button>
-              ))}
-            </div>
+            {loadingTargets && <p className="text-center text-gray-500 mb-6">Loading…</p>}
+            {!loadingTargets && targets.length === 0 && (
+              <p className="text-center text-gray-600 mb-6">You have already rated everything on this order. Thank you!</p>
+            )}
+            {targets.map((t) => (
+              <div key={t.key} className="mb-5">
+                <p className="text-sm font-semibold text-gray-700 mb-2">{t.label}</p>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      aria-label={`${star} star${star > 1 ? 's' : ''} for ${t.label}`}
+                      onClick={() => setRatings((r) => ({ ...r, [t.key]: star }))}
+                      className="transition-transform hover:scale-110"
+                    >
+                      <Star size={32} className={star <= (ratings[t.key] ?? 0) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
 
             {/* Review Text */}
             <div className="mb-6">
@@ -448,9 +490,10 @@ export default function OrderDetailPage() {
             <div className="flex items-center gap-3">
               <button
                 onClick={handleSubmitRating}
-                className="flex-1 bg-emerald-600 text-white py-3 rounded-lg hover:bg-emerald-700 transition font-semibold"
+                disabled={submittingRating || loadingTargets || targets.length === 0}
+                className="flex-1 bg-emerald-600 text-white py-3 rounded-lg hover:bg-emerald-700 transition font-semibold disabled:opacity-50"
               >
-                Submit Rating
+                {submittingRating ? 'Submitting…' : 'Submit Rating'}
               </button>
               <button
                 onClick={() => setShowRatingModal(false)}
