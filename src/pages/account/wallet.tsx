@@ -100,25 +100,13 @@ export default function WalletPage() {
       return;
     }
 
-    if (addMoneyForm.paymentMethod === 'mpesa' && !addMoneyForm.phoneNumber) {
-      toast.error('Please enter your M-Pesa phone number');
-      return;
-    }
-
     setSubmitting(true);
     try {
-      await walletService.addMoney({
-        amount,
-        payment_method: addMoneyForm.paymentMethod,
-        phone_number: addMoneyForm.phoneNumber || undefined,
-      });
-
-      toast.success('Money added successfully!');
-      setShowAddMoneyModal(false);
-      setAddMoneyForm({ amount: '', paymentMethod: 'mpesa', phoneNumber: '' });
-      fetchWalletData();
+      const payment = await walletService.addMoney({ amount, payment_method: 'card' });
+      window.location.href = payment.redirect_url;
+      return;
     } catch (error: any) {
-      toast.error(error.message || 'Failed to add money');
+      toast.error(error?.error || error?.message || 'Failed to start top-up');
     } finally {
       setSubmitting(false);
     }
@@ -342,89 +330,9 @@ export default function WalletPage() {
                 <p className="text-xs text-gray-500 mt-1">Minimum amount: KES 100</p>
               </div>
 
-              {/* Payment Method */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-3">
-                  Payment Method
-                </label>
-                <div className="space-y-3">
-                  <label
-                    className={`flex items-center gap-3 p-4 border-2 rounded-lg cursor-pointer transition ${
-                      addMoneyForm.paymentMethod === 'mpesa'
-                        ? 'border-blue-600 bg-blue-50'
-                        : 'border-gray-300 hover:border-blue-300'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="mpesa"
-                      checked={addMoneyForm.paymentMethod === 'mpesa'}
-                      onChange={(e) =>
-                        setAddMoneyForm({
-                          ...addMoneyForm,
-                          paymentMethod: e.target.value as 'mpesa',
-                        })
-                      }
-                      className="w-4 h-4"
-                    />
-                    <Phone size={20} className="text-green-600" />
-                    <div className="flex-1">
-                      <p className="font-semibold text-gray-800">M-Pesa</p>
-                      <p className="text-xs text-gray-600">Pay via M-Pesa</p>
-                    </div>
-                  </label>
-
-                  <label
-                    className={`flex items-center gap-3 p-4 border-2 rounded-lg cursor-pointer transition ${
-                      addMoneyForm.paymentMethod === 'card'
-                        ? 'border-blue-600 bg-blue-50'
-                        : 'border-gray-300 hover:border-blue-300'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="card"
-                      checked={addMoneyForm.paymentMethod === 'card'}
-                      onChange={(e) =>
-                        setAddMoneyForm({
-                          ...addMoneyForm,
-                          paymentMethod: e.target.value as 'card',
-                        })
-                      }
-                      className="w-4 h-4"
-                    />
-                    <CreditCard size={20} className="text-blue-600" />
-                    <div className="flex-1">
-                      <p className="font-semibold text-gray-800">Credit/Debit Card</p>
-                      <p className="text-xs text-gray-600">Visa, Mastercard</p>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              {/* Phone Number (for M-Pesa) */}
-              {addMoneyForm.paymentMethod === 'mpesa' && (
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    M-Pesa Phone Number
-                  </label>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-3 text-gray-400" size={20} />
-                    <input
-                      type="tel"
-                      value={addMoneyForm.phoneNumber}
-                      onChange={(e) =>
-                        setAddMoneyForm({ ...addMoneyForm, phoneNumber: e.target.value })
-                      }
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="+254712345678"
-                      required
-                    />
-                  </div>
-                </div>
-              )}
+              <p className="text-sm text-gray-600 bg-blue-50 border border-blue-100 rounded-lg p-3">
+                You will be taken to Pesapal to pay with M-Pesa or card. Your wallet is credited as soon as the payment is confirmed.
+              </p>
 
               {/* Submit Button */}
               <div className="flex items-center gap-3">
@@ -441,7 +349,7 @@ export default function WalletPage() {
                   ) : (
                     <>
                       <Check size={20} />
-                      Confirm Payment
+                      Continue to payment
                     </>
                   )}
                 </button>

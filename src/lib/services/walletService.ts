@@ -30,7 +30,7 @@ class WalletService {
    */
   async addMoney(data: AddMoneyData) {
     const response = await walletApi.addMoney(data);
-    return response.data; // unwrap
+    return response; // { redirect_url, order_tracking_id }
   }
 
   /**
