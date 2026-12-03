@@ -2,6 +2,7 @@
 // FILE: src/pages/shop/index.tsx
 // ============================================================
 
+import { classifyProduct, PRODUCT_KINDS } from '@/lib/utils/productKind';
 import LogoLoader from '@/components/ui/LogoLoader';
 import React, { useState, useEffect, useRef } from 'react';
 import Head from 'next/head';
@@ -85,7 +86,7 @@ function OutletRow({ outlet, products, showAll }: { outlet: Outlet; products: Pr
                     : `${outlet.distance_km.toFixed(1)}km`}
                 </span>
               )}
-              {outlet.rating && (
+              {(outlet.rating ?? 0) > 0 && (
                 <span className="flex items-center gap-1">
                   <Star size={11} className="fill-yellow-400 text-yellow-400" />
                   {outlet.rating.toFixed(1)}
@@ -124,6 +125,10 @@ export default function ShopPage() {
   const [searchTerm, setSearchTerm]                   = useState('');
   const [searchInput, setSearchInput]                 = useState('');
   const [categoryFilter, setCategoryFilter]           = useState('All');
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get('category');
+    if (c && (PRODUCT_KINDS as string[]).includes(c)) setCategoryFilter(c);
+  }, []);
   const [categories, setCategories]                   = useState<string[]>(['All']);
   const [radiusKm, setRadiusKm]                       = useState(20);
   const [userLocation, setUserLocation]               = useState<{ lat: number; lng: number } | null>(null);
@@ -219,6 +224,8 @@ export default function ShopPage() {
             .filter((p: any) => p.is_available !== false && p.isActive !== false && p.is_active !== false)
             .map((p: any) => parseProduct(p, vendor, outletData));
 
+          products.forEach((product: Product) => { if (product.category) categorySet.add(String(product.category)); });
+
           if (categoryFilter !== 'All') {
             products = products.filter((p: Product) => p.category === categoryFilter);
           }
@@ -249,7 +256,7 @@ export default function ShopPage() {
               distance:      outletData.distance_km ?? undefined,
               distance_km:   outletData.distance_km ?? undefined,
               nationwide:    outletData.nationwide === true || outletData.distance_km == null,
-              rating:        vendor.rating || 4.5,
+              rating:        vendor.rating || 0,
               reviews:       vendor.total_reviews || 0,
               address:       outletData.location?.address || outletData.address_line_1 || '',
               phone:         vendor.business_phone || outletData.phone || '',
@@ -283,7 +290,7 @@ export default function ShopPage() {
 
       setOutletsWithProducts(allOutlets);
       setFeaturedProducts(featured.slice(0, 10));
-      setCategories(['All', ...Array.from(categorySet)]);
+      setCategories(['All', ...PRODUCT_KINDS.filter((k) => categorySet.has(k)), ...(categorySet.has('Other') ? ['Other'] : [])]);
     } catch (error) {
       console.error(error);
       toast.error('Failed to load products');
@@ -303,8 +310,8 @@ export default function ShopPage() {
     base_price:         p.base_price || p.price || 0,
     image:              parseProductImage(p.product_images || p.image),
     product_images:     p.product_images,
-    category:           p.category_name || p.category || 'Other',
-    rating:             p.rating || 4.5,
+    category:           classifyProduct({ name: p.product_name || p.name, category: p.category_name || p.category, description: p.description }),
+    rating:             p.rating || 0,
     reviews:            p.reviews || 0,
     inStock:            p.stock > 0,
     stock:              p.stock || 0,
@@ -349,7 +356,28 @@ export default function ShopPage() {
   return (
     <>
       <Head>
-        <title>Shop Nearby — AquaGas</title>
+        <title>Shop LPG Gas Refills, Cylinders &amp; Accessories — AquaGas</title>
+        <meta name="description" content="Compare gas refills, new cylinders, accessories and kitchen essentials from trusted outlets near you and get them delivered in Kenya." />
+        <link rel="canonical" href="https://aquagas.co.ke/shop" />
+        {featuredProducts.length > 0 && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'ItemList',
+              itemListElement: featuredProducts.slice(0, 12).map((p, i) => ({
+                '@type': 'ListItem',
+                position: i + 1,
+                item: {
+                  '@type': 'Product',
+                  name: p.name,
+                  image: typeof p.image === 'string' && p.image.startsWith('http') ? p.image : undefined,
+                  offers: { '@type': 'Offer', priceCurrency: 'KES', price: p.price, availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' },
+                },
+              })),
+            }) }}
+          />
+        )}
       </Head>
 
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50/20 to-blue-50/40">

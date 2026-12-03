@@ -27,6 +27,7 @@ import {
   ChevronRight,
   Package,
   RefreshCw,
+  Wrench, UtensilsCrossed,
 } from 'lucide-react';
 
 const API_URL =
@@ -229,20 +230,29 @@ export default function Home() {
           name="description"
           content="AquaGas delivers cooking gas cylinders quickly and reliably across Nairobi and surrounding areas."
         />
+        <link rel="canonical" href="https://aquagas.co.ke/" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'Organization',
+            name: 'AquaGas',
+            url: 'https://aquagas.co.ke',
+            logo: 'https://aquagas.co.ke/logo512.png',
+            areaServed: 'KE',
+            description: 'LPG cylinder refills, new cylinders and kitchen essentials delivered from trusted outlets in Kenya.',
+          }) }}
+        />
         <link rel="icon" href="/favicon.ico" />
         <meta property="og:title" content="AquaGas — Fast Gas Delivery in Kenya" />
         <meta property="og:description" content="AquaGas delivers cooking gas cylinders quickly and reliably." />
         <meta property="og:image" content="/images/banners/hero-banner.jpg" />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://www.aquagas.co.ke" />
+        <meta property="og:url" content="https://aquagas.co.ke/" />
         <meta name="twitter:card" content="summary_large_image" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;900&family=Outfit:wght@300;400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
       </Head>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         :root {
           --emerald: #10b981;
           --emerald-dark: #059669;
@@ -441,7 +451,7 @@ export default function Home() {
         /* Scrollbar hide */
         .scrollbar-hide::-webkit-scrollbar { display: none; }
         .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
-      `}</style>
+      ` }} />
 
       <div className="ag-home-shell" style={{ minHeight: '100vh', background: 'var(--ink)', fontFamily: 'var(--font-body)' }}>
 
@@ -620,6 +630,27 @@ export default function Home() {
               )}
             </section>
           )}
+
+          {/* Category tiles */}
+          <section style={{ marginBottom: 56 }} aria-label="Shop by category">
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 700, color: '#0f2a22', margin: '0 0 20px' }}>Shop by category</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 14 }}>
+              {[
+                { label: 'Refill', sub: 'Swap your empty cylinder', icon: <Flame size={26} />, c: '#0b6b46', bg: '#e3f5ea' },
+                { label: 'New Cylinder', sub: 'Buy a full cylinder', icon: <Package size={26} />, c: '#c2410c', bg: '#ffedd5' },
+                { label: 'Accessories', sub: 'Regulators, hoses, burners', icon: <Wrench size={26} />, c: '#0369a1', bg: '#e0f2fe' },
+                { label: 'Kitchen & Home', sub: 'Everyday essentials', icon: <UtensilsCrossed size={26} />, c: '#7c3aed', bg: '#ede9fe' },
+              ].map((t) => (
+                <Link key={t.label} href={`/shop?category=${encodeURIComponent(t.label)}`} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 18, borderRadius: 18, background: '#fff', border: '1px solid #dbe5dc', textDecoration: 'none', boxShadow: '0 4px 14px rgba(16,42,34,.05)' }}>
+                  <span style={{ width: 52, height: 52, borderRadius: 14, background: t.bg, color: t.c, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{t.icon}</span>
+                  <span>
+                    <span style={{ display: 'block', fontWeight: 700, fontSize: 16, color: '#0f2a22' }}>{t.label}</span>
+                    <span style={{ display: 'block', fontSize: 13, color: '#4d6358', marginTop: 2 }}>{t.sub}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
 
           {/* ─────────────────────────────────────────────────────
               OUTLETS & VENDORS — Tabbed section

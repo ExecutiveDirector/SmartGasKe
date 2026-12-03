@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /account/
+Disallow: /orders/
+Disallow: /cart
+Disallow: /shop/cart
+Disallow: /payment/
+Disallow: /api/
+
+Sitemap: https://aquagas.co.ke/sitemap.xml
