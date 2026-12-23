@@ -136,7 +136,7 @@ export const errandError = (e: any): string =>
 
 export interface NearbyShop {
   id: string;
-  source: 'aquagas' | 'osm';
+  source: 'aquagas' | 'osm' | 'fuel';
   name: string;
   address: string;
   lat: number;
