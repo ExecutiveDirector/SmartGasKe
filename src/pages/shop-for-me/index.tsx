@@ -10,10 +10,12 @@ import { useRouter } from 'next/router';
 import { ChevronRight, Loader2, MapPin, Minus, Plus, ShoppingBag, Store, Trash2, Wallet, Smartphone } from 'lucide-react';
 import toast from 'react-hot-toast';
 import LogoLoader from '@/components/ui/LogoLoader';
+import dynamic from 'next/dynamic';
 import PlaceInput from '@/components/PlaceInput';
+const NearbyShops = dynamic(() => import('@/components/NearbyShops'), { ssr: false });
 import { useAuth } from '@/lib/context/AuthContext';
 import { walletService } from '@/lib/api';
-import { errandError, errandService, ErrandConfig, ErrandItem, ErrandOrder, ErrandQuote } from '@/lib/errandService';
+import { errandError, errandService, fetchNearbyShops, ErrandConfig, ErrandItem, ErrandOrder, ErrandQuote, NearbyShop } from '@/lib/errandService';
 import type { Place } from '@/lib/places';
 import { formatPrice } from '@/lib/utils';
 import { addItem, statusLabel, validateErrandForm } from '@/lib/utils/errandRules';
@@ -56,6 +58,11 @@ export default function ShopForMePage() {
   const [quoteError, setQuoteError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [mine, setMine] = useState<ErrandOrder[]>([]);
+  const [shopList, setShopList] = useState<NearbyShop[]>([]);
+  const [shopsLoading, setShopsLoading] = useState(false);
+  const [shopId, setShopId] = useState<string | null>(null);
+  const [budgetHint, setBudgetHint] = useState('');
+  const shopSeq = useRef(0);
   const seq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -80,6 +87,35 @@ export default function ShopForMePage() {
   useEffect(() => {
     if (!config.payment_methods.mpesa && payment === 'mpesa') setPayment('wallet');
   }, [config, payment]);
+
+  // Shops near the delivery place, re-priced when the list changes.
+  useEffect(() => {
+    if (riderPicksStore || !dropoff || !items.length) { setShopList([]); return; }
+    const mine = ++shopSeq.current;
+    setShopsLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const rows = await fetchNearbyShops(dropoff, items);
+        if (mine === shopSeq.current) setShopList(rows);
+      } catch {
+        if (mine === shopSeq.current) setShopList([]);
+      } finally {
+        if (mine === shopSeq.current) setShopsLoading(false);
+      }
+    }, 600);
+    return () => clearTimeout(t);
+  }, [riderPicksStore, dropoff, items]);
+
+  const chooseShop = (sh: NearbyShop) => {
+    setShopId(sh.id);
+    setStore({ lat: sh.lat, lng: sh.lng, address: sh.address || sh.name, name: sh.name });
+    if (sh.suggested_budget) {
+      setBudget(String(Math.min(config.max_budget, Math.max(config.min_budget, sh.suggested_budget))));
+      setBudgetHint(`Estimated ${formatPrice(sh.estimate_total ?? 0)} + 15% for price changes. You can edit it.`);
+    } else {
+      setBudgetHint('');
+    }
+  };
 
   const budgetNum = Number(budget);
   const budgetOk = Number.isFinite(budgetNum) && budgetNum >= config.min_budget && budgetNum <= config.max_budget;
@@ -209,6 +245,17 @@ export default function ShopForMePage() {
         </section>
 
         <section className={`${card} mb-4`}>
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><MapPin size={18} /> Deliver to</h2>
+          <PlaceInput label="Delivery place" placeholder="Search your estate, street or landmark" value={dropoff} onChange={setDropoff} allowCurrent icon={<MapPin size={18} />} />
+          <label className={`${label} mt-3`} htmlFor="note">Delivery note (optional)</label>
+          <input id="note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} className={input} placeholder="Gate, floor, landmark" />
+          <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1 text-sm font-semibold">
+            <button type="button" onClick={() => setSize('small')} className={`rounded-lg py-2 ${size === 'small' ? 'bg-white text-emerald-800 shadow' : 'text-gray-600'}`}>Small bag</button>
+            <button type="button" onClick={() => setSize('medium')} className={`rounded-lg py-2 ${size === 'medium' ? 'bg-white text-emerald-800 shadow' : 'text-gray-600'}`}>Big bag</button>
+          </div>
+        </section>
+
+        <section className={`${card} mb-4`}>
           <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><Store size={18} /> Where from?</h2>
           <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1 text-sm font-semibold">
             <button type="button" onClick={() => setRiderPicksStore(true)} className={`rounded-lg py-2 ${riderPicksStore ? 'bg-white text-emerald-800 shadow' : 'text-gray-600'}`}>Rider picks a shop</button>
@@ -217,7 +264,14 @@ export default function ShopForMePage() {
           {riderPicksStore ? (
             <p className="text-sm text-gray-600">The rider buys from the nearest shop that has your items and tells you which one.</p>
           ) : (
-            <PlaceInput label="Shop" placeholder="Search a shop, e.g. Naivas Westlands" value={store} onChange={setStore} near={dropoff} icon={<Store size={18} />} />
+            <>
+              {dropoff && items.length > 0 ? (
+                <div className="mb-3"><NearbyShops shops={shopList} loading={shopsLoading} dropoff={dropoff} selectedId={shopId} onSelect={chooseShop} /></div>
+              ) : (
+                <p className="mb-3 rounded-xl bg-gray-50 p-3 text-sm text-gray-600">Add your items and a delivery place to see shops near you with estimated prices.</p>
+              )}
+              <PlaceInput label="Or search another shop" placeholder="Search a shop, e.g. Naivas Westlands" value={store} onChange={(p) => { setShopId(null); setBudgetHint(''); setStore(p); }} near={dropoff} icon={<Store size={18} />} />
+            </>
           )}
         </section>
 
@@ -230,19 +284,9 @@ export default function ShopForMePage() {
               <button key={b} type="button" onClick={() => setBudget(String(b))} className="rounded-full border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50">{b}</button>
             ))}
           </div>
+          {budgetHint && <p className="mt-2 text-xs text-emerald-800">{budgetHint}</p>}
           {budget && !budgetOk && <p className="mt-2 text-xs text-red-600">Enter between KES {config.min_budget} and KES {config.max_budget}.</p>}
           <p className="mt-2 text-xs text-gray-500">The rider never spends more than this. Whatever is left goes back to your wallet.</p>
-        </section>
-
-        <section className={`${card} mb-4`}>
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><MapPin size={18} /> Deliver to</h2>
-          <PlaceInput label="Delivery place" placeholder="Search your estate, street or landmark" value={dropoff} onChange={setDropoff} allowCurrent icon={<MapPin size={18} />} />
-          <label className={`${label} mt-3`} htmlFor="note">Delivery note (optional)</label>
-          <input id="note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} className={input} placeholder="Gate, floor, landmark" />
-          <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1 text-sm font-semibold">
-            <button type="button" onClick={() => setSize('small')} className={`rounded-lg py-2 ${size === 'small' ? 'bg-white text-emerald-800 shadow' : 'text-gray-600'}`}>Small bag</button>
-            <button type="button" onClick={() => setSize('medium')} className={`rounded-lg py-2 ${size === 'medium' ? 'bg-white text-emerald-800 shadow' : 'text-gray-600'}`}>Big bag</button>
-          </div>
         </section>
 
         <section className={`${card} mb-4`}>
