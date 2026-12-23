@@ -213,6 +213,7 @@ export default function AccountDashboard() {
                 <p className="text-xs uppercase text-slate-400 mb-2">Quick Actions</p>
                 <Link href="/shop" className="block py-2">Shop</Link>
                 <Link href="/orders" className="block py-2">Orders</Link>
+                <Link href="/shop-for-me" className="block py-2">Shop for me</Link>
                 <Link href="/account/wallet" className="block py-2">Wallet</Link>
               </div>
 
