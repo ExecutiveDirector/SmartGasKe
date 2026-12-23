@@ -133,3 +133,25 @@ export const errandService = {
 
 export const errandError = (e: any): string =>
   e?.error || e?.message || 'Something went wrong. Please try again.';
+
+export interface NearbyShop {
+  id: string;
+  source: 'aquagas' | 'osm';
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  distance_km: number;
+  priced: boolean;
+  matched: { item: string; qty: number; product: string; unit_price: number; line_total: number }[];
+  missing: string[];
+  estimate_total: number | null;
+  suggested_budget: number | null;
+  coverage: number;
+  price_source: string | null;
+}
+
+export async function fetchNearbyShops(dropoff: Place, items: ErrandItem[]): Promise<NearbyShop[]> {
+  const res = await api.post('/errands/shops', { lat: dropoff.lat, lng: dropoff.lng, items });
+  return res.data.data.shops || [];
+}
