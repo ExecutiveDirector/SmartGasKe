@@ -92,6 +92,7 @@ export default function NearbyShops({ shops, loading, dropoff, selectedId, onSel
                       {s.matched.map((m) => <li key={m.item} className="flex justify-between gap-2"><span className="truncate">{m.qty} x {m.item}</span><span>{formatPrice(m.line_total)}</span></li>)}
                     </ul>
                     {s.missing.length > 0 && <p className="mt-1 text-xs text-amber-700">Not listed: {s.missing.join(', ')}</p>}
+                    {s.source === 'fuel' && <p className="mt-1 text-xs text-gray-500">Refill price ({s.price_source}). Give the rider your empty cylinder.</p>}
                   </div>
                 ) : (
                   <p className="mt-2 text-xs text-gray-500">No prices online. The rider pays the shelf price and sends you the receipt.</p>
