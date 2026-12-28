@@ -1,8 +1,7 @@
 // ============================================================
 // FILE: src/pages/account/register.tsx
-// FIX: phone OTP flows now call refreshUser() after writing
-//      the token so AuthContext.user is populated before
-//      router.push('/account') is called.
+// Sign-up by phone (default) or email. Both confirm the phone and
+// the email with a code before the account is created.
 // ============================================================
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -10,9 +9,8 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
-  Mail, Lock, User, Phone, Eye, EyeOff, Loader,
-  CheckCircle, XCircle, ArrowLeft, Smartphone,
-  RefreshCw, ChevronRight, ShieldCheck, Zap, Package,
+  Mail, User, Phone, Eye, EyeOff, Loader, Check,
+  XCircle, ArrowLeft, Flame, MapPin, Truck, Wallet,
 } from 'lucide-react';
 import { useAuth } from '@/lib/context/AuthContext';
 import toast from 'react-hot-toast';
@@ -50,15 +48,12 @@ const isValidPhone   = (v: string) => /^(\+254|0)[17]\d{8}$/.test(v);
 const formatPhone    = (v: string) => v.startsWith('0') ? '+254' + v.slice(1) : v;
 const normalizeEmail = (v: string) => v.trim().toLowerCase();
 
-const pwStrength = (pw: string) => {
-  const s = [pw.length >= 8, /[A-Z]/.test(pw), /[a-z]/.test(pw), /\d/.test(pw), /[^A-Za-z0-9]/.test(pw)].filter(Boolean).length;
-  return {
-    score: s,
-    label: ['', 'Weak', 'Fair', 'Good', 'Strong', 'Very Strong'][s],
-    pct:   (s / 5) * 100,
-    color: ['', '#ef4444', '#f97316', '#eab308', '#22c55e', '#16a34a'][s],
-  };
-};
+const PASSWORD_RULES: [string, (pw: string) => boolean][] = [
+  ['8+ characters', pw => pw.length >= 8],
+  ['Uppercase', pw => /[A-Z]/.test(pw)],
+  ['Lowercase', pw => /[a-z]/.test(pw)],
+  ['Number', pw => /\d/.test(pw)],
+];
 
 type Step =
   | 'method'
@@ -71,252 +66,171 @@ type Step =
   | 'email-verify-email'   // email-first flow: step 2 — verify emailed code
   | 'email-verify-phone';  // email-first flow: step 3 — verify phone code, then account is created
 
-// ── OTP Input ────────────────────────────────────────────────────────
-const OTPBox: React.FC<{ value: string; onChange: (v: string) => void; error: boolean }> = ({ value, onChange, error }) => {
-  const refs = useRef<(HTMLInputElement | null)[]>([]);
-  const digits = value.padEnd(6, ' ').split('').slice(0, 6);
+// ── Building blocks ──────────────────────────────────────────────────
+const inputBase =
+  'w-full rounded-xl border bg-white py-3 pl-11 text-base text-slate-900 placeholder:text-slate-400 outline-none transition focus:ring-2 focus:ring-emerald-500 focus:border-transparent';
 
-  return (
-    <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
-      {digits.map((d, i) => (
-        <input
-          key={i}
-          ref={el => { refs.current[i] = el; }}
-          type="text" inputMode="numeric" maxLength={1}
-          value={d.trim()}
-          onPaste={e => {
-            const p = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-            if (p.length === 6) { onChange(p); e.preventDefault(); }
-          }}
-          onChange={e => {
-            const ch = e.target.value.replace(/\D/g, '').slice(-1);
-            const next = [...digits]; next[i] = ch || ' ';
-            onChange(next.join('').trimEnd());
-            if (ch && i < 5) refs.current[i + 1]?.focus();
-          }}
-          onKeyDown={e => {
-            if (e.key === 'Backspace' && !d.trim() && i > 0) refs.current[i - 1]?.focus();
-          }}
-          style={{
-            width: 48, height: 56, textAlign: 'center', fontSize: 20, fontWeight: 700,
-            borderRadius: 12, outline: 'none', transition: 'all 0.15s', fontFamily: 'inherit',
-            border: d.trim() ? '2px solid #f59e0b' : error ? '2px solid #fca5a5' : '2px solid #e5e7eb',
-            background: d.trim() ? '#fffbeb' : error ? '#fef2f2' : '#fff',
-            color: d.trim() ? '#92400e' : error ? '#b91c1c' : '#1c1917',
-            boxShadow: d.trim() ? '0 0 0 3px rgba(245,158,11,0.12)' : 'none',
-          }}
-        />
+const Field: React.FC<
+  React.InputHTMLAttributes<HTMLInputElement> & {
+    label: string; error?: string; hint?: string; icon: React.ReactNode; suffix?: React.ReactNode;
+  }
+> = ({ label, error, hint, icon, suffix, id, ...props }) => (
+  <div>
+    <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-slate-700">{label}</label>
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3.5 top-1/2 flex -translate-y-1/2 text-slate-400">{icon}</span>
+      <input
+        id={id}
+        aria-invalid={!!error}
+        {...props}
+        className={`${inputBase} ${suffix ? 'pr-12' : 'pr-4'} ${error ? 'border-red-400 bg-red-50' : 'border-slate-200'}`}
+      />
+      {suffix && <span className="absolute right-2 top-1/2 flex -translate-y-1/2">{suffix}</span>}
+    </div>
+    {error ? (
+      <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600"><XCircle size={12} />{error}</p>
+    ) : hint ? (
+      <p className="mt-1.5 text-xs text-slate-500">{hint}</p>
+    ) : null}
+  </div>
+);
+
+const PasswordField: React.FC<{
+  id: string; value: string; error?: string; show: boolean; onToggle: () => void; onChange: (v: string) => void;
+}> = ({ id, value, error, show, onToggle, onChange }) => (
+  <div>
+    <Field
+      id={id} label="Password" error={error} icon={<ShieldIcon />}
+      type={show ? 'text' : 'password'} autoComplete="new-password" placeholder="Create a password"
+      value={value} onChange={e => onChange(e.target.value)}
+      suffix={
+        <button type="button" onClick={onToggle} aria-label={show ? 'Hide password' : 'Show password'}
+          className="rounded-lg p-2 text-slate-400 hover:text-slate-700">
+          {show ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      }
+    />
+    <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+      {PASSWORD_RULES.map(([rule, passes]) => (
+        <li key={rule} className={`flex items-center gap-1 text-xs ${passes(value) ? 'font-semibold text-emerald-700' : 'text-slate-400'}`}>
+          <Check size={12} />{rule}
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+const ShieldIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);
+
+// One real input behind six boxes, so SMS autofill and paste work.
+const CodeInput: React.FC<{ value: string; error: boolean; onChange: (v: string) => void; onComplete: (v: string) => void }> = ({
+  value, error, onChange, onComplete,
+}) => (
+  <div className="relative">
+    <input
+      autoFocus
+      aria-label="6-digit code"
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      value={value}
+      onChange={e => {
+        const next = e.target.value.replace(/\D/g, '').slice(0, 6);
+        onChange(next);
+        if (next.length === 6 && next !== value) onComplete(next);
+      }}
+      className="peer absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
+    />
+    <div className="grid grid-cols-6 gap-2 rounded-xl peer-focus:[&>div[data-active=true]]:border-emerald-500 peer-focus:[&>div[data-active=true]]:ring-2 peer-focus:[&>div[data-active=true]]:ring-emerald-200">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} data-active={i === Math.min(value.length, 5)}
+          className={`flex h-14 items-center justify-center rounded-xl border-2 text-2xl font-bold ${
+            error ? 'border-red-300 bg-red-50 text-red-700' : value[i] ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white'
+          }`}>
+          {value[i]}
+        </div>
       ))}
     </div>
-  );
-};
+  </div>
+);
 
-// ── Input Field ──────────────────────────────────────────────────────
-const FormInput: React.FC<
-  React.InputHTMLAttributes<HTMLInputElement> & {
-    label: string; error?: string; hint?: string;
-    icon: React.ReactNode; suffix?: React.ReactNode;
-  }
-> = ({ label, error, hint, icon, suffix, ...props }) => (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-    <label style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.14em', color: '#a8a29e' }}>
-      {label}
-    </label>
-    <div style={{ position: 'relative' }}>
-      <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#a8a29e', pointerEvents: 'none', display: 'flex' }}>
-        {icon}
-      </span>
-      <input
-        {...props}
-        style={{
-          width: '100%', boxSizing: 'border-box',
-          background: error ? '#fef2f2' : '#f9f8f7',
-          border: `2px solid ${error ? '#fca5a5' : '#e8e5e1'}`,
-          borderRadius: 12, paddingLeft: 44, paddingRight: suffix ? 48 : 16,
-          paddingTop: 14, paddingBottom: 14, fontSize: 15, fontWeight: 500,
-          color: '#1c1917', outline: 'none', transition: 'all 0.2s', fontFamily: 'inherit',
-        }}
-        onFocus={e => {
-          e.currentTarget.style.background = '#fff';
-          e.currentTarget.style.borderColor = error ? '#f87171' : '#f59e0b';
-          e.currentTarget.style.boxShadow = `0 0 0 3px ${error ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.1)'}`;
-        }}
-        onBlur={e => {
-          e.currentTarget.style.background = error ? '#fef2f2' : '#f9f8f7';
-          e.currentTarget.style.borderColor = error ? '#fca5a5' : '#e8e5e1';
-          e.currentTarget.style.boxShadow = 'none';
-        }}
-      />
-      {suffix && (
-        <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}>
-          {suffix}
-        </span>
-      )}
-    </div>
+const Submit: React.FC<{ busy: boolean; disabled?: boolean; busyText: string; children: React.ReactNode }> = ({
+  busy, disabled, busyText, children,
+}) => (
+  <button type="submit" disabled={busy || disabled}
+    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+    {busy ? <><Loader size={18} className="animate-spin" />{busyText}</> : children}
+  </button>
+);
+
+const Heading: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <div className="mb-6">
+    <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 md:text-3xl">{title}</h1>
+    <p className="mt-1.5 text-sm text-slate-500">{children}</p>
+  </div>
+);
+
+const Terms = () => (
+  <p className="text-center text-xs leading-relaxed text-slate-500">
+    By continuing you agree to our{' '}
+    <Link href="/terms" className="font-semibold text-emerald-700 underline">Terms</Link> and{' '}
+    <Link href="/privacy" className="font-semibold text-emerald-700 underline">Privacy Policy</Link>.
+  </p>
+);
+
+const CodeStep: React.FC<{
+  title: string; sentTo: React.ReactNode; value: string; error: boolean; busy: boolean;
+  submitText: string; countdown: number;
+  onChange: (v: string) => void; onVerify: (code?: string) => void; onResend?: () => void;
+}> = ({ title, sentTo, value, error, busy, submitText, countdown, onChange, onVerify, onResend }) => (
+  <form onSubmit={e => { e.preventDefault(); onVerify(); }} className="space-y-5">
+    <Heading title={title}>{sentTo}</Heading>
+    <CodeInput value={value} error={error} onChange={onChange} onComplete={code => { if (!busy) onVerify(code); }} />
     {error && (
-      <p style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600, color: '#ef4444', margin: 0 }}>
-        <XCircle size={11} />{error}
+      <p role="alert" className="flex items-center justify-center gap-1.5 text-sm font-medium text-red-600">
+        <XCircle size={14} />Incorrect or expired code
       </p>
     )}
-    {hint && !error && (
-      <p style={{ fontSize: 11, color: '#a8a29e', margin: 0, lineHeight: 1.4 }}>{hint}</p>
+    <Submit busy={busy} busyText="Checking…" disabled={value.length !== 6}>{submitText}</Submit>
+    {onResend && (
+      <p className="text-center text-sm text-slate-500">
+        {countdown > 0 ? <>Resend code in {countdown}s</> : (
+          <button type="button" onClick={onResend} disabled={busy} className="font-semibold text-emerald-700">Resend code</button>
+        )}
+      </p>
     )}
-  </div>
+  </form>
 );
 
-// ── Left panel ───────────────────────────────────────────────────────
-const LeftPanel = () => (
-  <div style={{
-    display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden', height: '100%',
-    background: 'linear-gradient(160deg, #0c0500 0%, #1e0900 25%, #4a1600 55%, #922800 80%, #c2410c 100%)',
-  }}>
-    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', backgroundImage: `radial-gradient(ellipse 80% 60% at 15% 60%, rgba(251,146,60,0.22) 0%, transparent 65%), radial-gradient(ellipse 50% 40% at 85% 15%, rgba(234,88,12,0.18) 0%, transparent 60%)` }} />
-    <div style={{ position: 'absolute', top: '10%', left: '5%', width: 280, height: 280, borderRadius: '50%', opacity: 0.25, filter: 'blur(90px)', pointerEvents: 'none', background: 'radial-gradient(circle, #fb923c 0%, #ea580c 50%, transparent 100%)' }} />
-    <div style={{ position: 'absolute', bottom: '12%', right: '5%', width: 200, height: 200, borderRadius: '50%', opacity: 0.18, filter: 'blur(70px)', pointerEvents: 'none', background: 'radial-gradient(circle, #fbbf24 0%, #f97316 60%, transparent 100%)' }} />
-
-    <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', height: '100%', padding: '48px 40px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 'auto' }}>
-        <div style={{ width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)' }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2C8 7 6 10 6 14a6 6 0 0 0 12 0c0-4-2-7-6-12z" fill="#fb923c" />
-            <path d="M12 8c-1.5 3-2 5-2 6a2 2 0 0 0 4 0c0-1-.5-3-2-6z" fill="#fef3c7" />
-          </svg>
-        </div>
-        <span style={{ color: '#fff', fontWeight: 700, fontFamily: "'Cormorant Garamond', Georgia, serif", fontSize: '1.3rem' }}>AquaGas</span>
-      </div>
-
-      <div style={{ marginTop: 56, marginBottom: 36 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
-          <div style={{ height: 1, width: 28, background: 'rgba(251,146,60,0.7)' }} />
-          <p style={{ fontSize: 10, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.24em', color: '#fb923c', margin: 0 }}>Kenya's #1 LPG delivery</p>
-        </div>
-        <h2 style={{ color: '#fff', fontFamily: "'Cormorant Garamond', Georgia, serif", fontSize: 'clamp(2.2rem, 3vw, 3rem)', fontWeight: 700, lineHeight: 1.08, letterSpacing: '-0.02em', margin: '0 0 16px' }}>
-          Gas at your door<br /><em style={{ color: '#fb923c', fontStyle: 'italic' }}>within 45 minutes.</em>
-        </h2>
-        <p style={{ color: 'rgba(253,186,132,0.65)', fontSize: 14, lineHeight: 1.65, maxWidth: '28ch', margin: 0 }}>
-          Over 50,000 homes and businesses across Nairobi trust AquaGas for safe, reliable LPG.
-        </p>
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 36 }}>
+const SidePanel = () => (
+  <aside className="relative hidden overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-900 p-10 text-white lg:flex lg:flex-col lg:justify-center">
+    <div aria-hidden="true" className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-emerald-400/20 blur-3xl" />
+    <div className="relative">
+      <p className="text-3xl font-extrabold leading-tight tracking-tight">Cooking gas,<br />delivered to your door.</p>
+      <ul className="mt-8 space-y-4">
         {[
-          { icon: <Zap size={13} />, text: '45-minute delivery guarantee' },
-          { icon: <ShieldCheck size={13} />, text: 'Safety-certified cylinders' },
-          { icon: <Package size={13} />, text: '6 kg · 13 kg · 35 kg sizes' },
-        ].map(({ icon, text }) => (
-          <div key={text} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 28, height: 28, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: 'rgba(251,146,60,0.12)', border: '1px solid rgba(251,146,60,0.2)' }}>
-              <span style={{ color: '#fb923c', display: 'flex' }}>{icon}</span>
-            </div>
-            <span style={{ color: 'rgba(254,215,170,0.7)', fontSize: 13, fontWeight: 500 }}>{text}</span>
-          </div>
+          [<MapPin key="m" size={18} />, 'Order from gas shops near you'],
+          [<Truck key="t" size={18} />, 'Follow your delivery as it comes'],
+          [<Wallet key="w" size={18} />, 'Pay by M-Pesa, card or cash'],
+        ].map(([icon, text]) => (
+          <li key={text as string} className="flex items-center gap-3 text-emerald-50">
+            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white/10">{icon}</span>
+            {text}
+          </li>
         ))}
-      </div>
-
-      <div style={{ borderRadius: 18, padding: '20px 22px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-        <div style={{ display: 'flex', gap: 2, marginBottom: 10 }}>
-          {[...Array(5)].map((_, i) => (
-            <svg key={i} width="12" height="12" viewBox="0 0 24 24" fill="#fbbf24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-          ))}
-        </div>
-        <p style={{ color: 'rgba(254,215,170,0.65)', fontSize: 12.5, lineHeight: 1.6, margin: '0 0 10px' }}>
-          "Order at 8am, gas at my door by 9am. Every single time. AquaGas is simply the best."
-        </p>
-        <p style={{ color: '#fb923c', fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', margin: 0 }}>
-          — Wanjiku M., Westlands
-        </p>
-      </div>
+      </ul>
     </div>
-  </div>
+  </aside>
 );
 
-// ── Progress dots ─────────────────────────────────────────────────────
-const Dots: React.FC<{ n: number; active: number }> = ({ n, active }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 32 }}>
-    {Array.from({ length: n }).map((_, i) => (
-      <div key={i} style={{
-        borderRadius: 99, transition: 'all 0.3s',
-        width: i === active ? 28 : 8, height: 7,
-        background: i === active ? 'linear-gradient(90deg, #ea580c, #f97316)' : i < active ? '#fdba74' : '#e7e5e4',
-      }} />
-    ))}
-  </div>
-);
-
-// ── Password strength ─────────────────────────────────────────────────
-const PwStrength: React.FC<{ pw: string }> = ({ pw }) => {
-  if (!pw) return null;
-  const { pct, label, color } = pwStrength(pw);
-  return (
-    <div style={{ marginTop: 8 }}>
-      <div style={{ height: 4, width: '100%', borderRadius: 99, background: '#f0ede9', overflow: 'hidden' }}>
-        <div style={{ height: '100%', borderRadius: 99, transition: 'all 0.5s', width: `${pct}%`, background: color }} />
-      </div>
-      <p style={{ fontSize: 11, fontWeight: 700, color, margin: '4px 0 0' }}>{label}</p>
-    </div>
-  );
+// Where each step sits in its sign-up path: [current, total]
+const PROGRESS: Partial<Record<Step, [number, number]>> = {
+  'phone-entry': [1, 4], 'phone-otp': [2, 4], 'phone-profile': [3, 4], 'phone-verify-email': [4, 4],
+  'email-form': [1, 3], 'email-verify-email': [2, 3], 'email-verify-phone': [3, 3],
 };
-
-// ── Spinner ────────────────────────────────────────────────────────────
-const Spinner = () => (
-  <span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', display: 'inline-block', flexShrink: 0 }} className="aq-spin" />
-);
-
-// ── PrimaryBtn ─────────────────────────────────────────────────────────
-const PrimaryBtn: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean }> = ({
-  children, loading, disabled, type = 'button', ...props
-}) => (
-  <button
-    {...props}
-    type={type}
-    disabled={disabled || loading}
-    style={{
-      width: '100%', padding: '15px 24px', borderRadius: 12, fontWeight: 700, fontSize: 14.5,
-      color: '#fff', border: 'none', cursor: disabled || loading ? 'not-allowed' : 'pointer',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-      background: disabled || loading ? '#d6d3d1' : 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)',
-      boxShadow: disabled || loading ? 'none' : '0 4px 18px rgba(194,65,12,0.3), inset 0 1px 0 rgba(255,255,255,0.12)',
-      transition: 'all 0.2s', opacity: disabled || loading ? 0.7 : 1, fontFamily: 'inherit',
-    }}
-  >
-    {loading ? <><Spinner />{children}</> : children}
-  </button>
-);
-
-// ── GhostBtn ───────────────────────────────────────────────────────────
-const GhostBtn: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ children, ...props }) => (
-  <button
-    {...props}
-    style={{
-      width: '100%', padding: '13px 24px', borderRadius: 12, fontWeight: 600, fontSize: 13.5,
-      color: '#57534e', background: '#fff', cursor: 'pointer', border: '1.5px solid #e7e5e4',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-      transition: 'all 0.18s', fontFamily: 'inherit',
-    }}
-    onMouseEnter={e => { e.currentTarget.style.borderColor = '#ea580c'; e.currentTarget.style.color = '#ea580c'; e.currentTarget.style.background = '#fff7ed'; }}
-    onMouseLeave={e => { e.currentTarget.style.borderColor = '#e7e5e4'; e.currentTarget.style.color = '#57534e'; e.currentTarget.style.background = '#fff'; }}
-  >
-    {children}
-  </button>
-);
-
-// ── BackBtn ────────────────────────────────────────────────────────────
-const BackBtn: React.FC<{ onClick: () => void; label?: string }> = ({ onClick, label = 'Back' }) => (
-  <button onClick={onClick} style={{
-    display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 800,
-    textTransform: 'uppercase', letterSpacing: '0.1em', color: '#a8a29e',
-    background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: 28, fontFamily: 'inherit',
-  }}>
-    <ArrowLeft size={12} /> {label}
-  </button>
-);
-
-const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-    <div style={{ height: 1, width: 22, background: '#ea580c' }} />
-    <p style={{ fontSize: 10, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.22em', color: '#ea580c', margin: 0 }}>{children}</p>
-  </div>
-);
 
 // ── Page ──────────────────────────────────────────────────────────────
 export default function RegisterPage() {
@@ -325,7 +239,7 @@ export default function RegisterPage() {
   // ── FIX: also pull refreshUser so phone flows can hydrate context ──
   const { refreshUser, isAuthenticated, loading } = useAuth();
 
-  const [step, setStep]           = useState<Step>('method');
+  const [step, setStep]           = useState<Step>('phone-entry');
   const [busy, setBusy]           = useState(false);
 
   const [phone, setPhone]         = useState('');
@@ -334,7 +248,7 @@ export default function RegisterPage() {
   const [countdown, setCountdown] = useState(0);
   const timerRef                  = useRef<NodeJS.Timeout>();
 
-  const [prof, setProf] = useState({ fn: '', ln: '', email: '', pw: '', cpw: '', setPw: false });
+  const [prof, setProf] = useState({ fn: '', ln: '', email: '', pw: '', setPw: false });
   const [showPw, setShowPw] = useState(false);
 
   // 2FA login (existing account found during phone-entry)
@@ -346,7 +260,7 @@ export default function RegisterPage() {
   const [phoneEmailOtp, setPhoneEmailOtp]       = useState('');
   const [phoneEmailOtpErr, setPhoneEmailOtpErr] = useState(false);
 
-  const [ef, setEf]     = useState({ name: '', email: '', phone: '', pw: '', cpw: '' });
+  const [ef, setEf]     = useState({ name: '', email: '', phone: '', pw: '' });
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [showEPw, setShowEPw] = useState(false);
 
@@ -397,8 +311,8 @@ export default function RegisterPage() {
   // token from this step alone — the backend now requires a second
   // factor (a code emailed to the account's address) before granting
   // access. Only accounts with no email on file still log in directly.
-  const verifyOTP = async () => {
-    if (otp.replace(/\s/g, '').length !== 6) { setOtpErr(true); return; }
+  const verifyOTP = async (code: string = otp) => {
+    if (code.length !== 6) { setOtpErr(true); return; }
     setBusy(true); setOtpErr(false);
     try {
       const data = await apiPost<{
@@ -409,7 +323,7 @@ export default function RegisterPage() {
         accountExists?: boolean;
         requiresEmailOtp?: boolean;
         maskedEmail?: string;
-      }>('/verify-otp', { phone: formatPhone(phone.trim()), otp: otp.replace(/\s/g, '') });
+      }>('/verify-otp', { phone: formatPhone(phone.trim()), otp: code });
 
       if (data.requiresEmailOtp) {
         // Existing account, second factor required — a code was just
@@ -440,13 +354,13 @@ export default function RegisterPage() {
   };
 
   // ── VERIFY LOGIN EMAIL OTP (2FA second factor) ─────────────────────
-  const verifyLoginEmailOtp = async () => {
-    if (loginOtp.replace(/\s/g, '').length !== 6) { setLoginOtpErr(true); return; }
+  const verifyLoginEmailOtp = async (code: string = loginOtp) => {
+    if (code.length !== 6) { setLoginOtpErr(true); return; }
     setBusy(true); setLoginOtpErr(false);
     try {
       const data = await apiPost<{ token?: string; refreshToken?: string }>('/verify-login-email-otp', {
         phone: formatPhone(phone.trim()),
-        otp: loginOtp.replace(/\s/g, ''),
+        otp: code,
       });
       if (data.token) {
         storeTokens(data.token, data.refreshToken);
@@ -477,7 +391,6 @@ export default function RegisterPage() {
         e.pw = 'Min 8 characters';
       else if (!/[A-Z]/.test(prof.pw) || !/[a-z]/.test(prof.pw) || !/\d/.test(prof.pw))
         e.pw = 'Needs uppercase, lowercase & number';
-      if (prof.pw !== prof.cpw) e.cpw = 'Passwords do not match';
     }
     setErrs(e);
     if (Object.keys(e).length) return;
@@ -504,13 +417,13 @@ export default function RegisterPage() {
   };
 
   // ── PHONE REGISTER — STEP 2: verify emailed code, account is created ──
-  const verifyPhoneRegEmailOtp = async () => {
-    if (phoneEmailOtp.replace(/\s/g, '').length !== 6) { setPhoneEmailOtpErr(true); return; }
+  const verifyPhoneRegEmailOtp = async (code: string = phoneEmailOtp) => {
+    if (code.length !== 6) { setPhoneEmailOtpErr(true); return; }
     setBusy(true); setPhoneEmailOtpErr(false);
     try {
       await apiPost('/register/phone/verify-email', {
         phone: formatPhone(phone.trim()),
-        otp: phoneEmailOtp.replace(/\s/g, ''),
+        otp: code,
       });
       toast.success('Account created! Please log in.');
       router.push('/account/login');
@@ -551,7 +464,6 @@ export default function RegisterPage() {
     else if (ef.pw.length < 8)        e.pw    = 'Min 8 characters';
     else if (!/[A-Z]/.test(ef.pw) || !/[a-z]/.test(ef.pw) || !/\d/.test(ef.pw))
       e.pw = 'Needs uppercase, lowercase & number';
-    if (ef.pw !== ef.cpw)             e.cpw   = 'Passwords do not match';
     setErrs(e);
     if (Object.keys(e).length) return;
 
@@ -574,13 +486,13 @@ export default function RegisterPage() {
   };
 
   // ── EMAIL REGISTER — STEP 2: verify emailed code, triggers phone OTP ──
-  const verifyEmailRegOtp = async () => {
-    if (emailStepOtp.replace(/\s/g, '').length !== 6) { setEmailStepOtpErr(true); return; }
+  const verifyEmailRegOtp = async (code: string = emailStepOtp) => {
+    if (code.length !== 6) { setEmailStepOtpErr(true); return; }
     setBusy(true); setEmailStepOtpErr(false);
     try {
       await apiPost('/register/user/verify-email', {
         email: normalizeEmail(ef.email),
-        otp: emailStepOtp.replace(/\s/g, ''),
+        otp: code,
       });
       startTimer();
       setStep('email-verify-phone');
@@ -607,13 +519,13 @@ export default function RegisterPage() {
   };
 
   // ── EMAIL REGISTER — STEP 3: verify phone code, account is created ──
-  const verifyPhoneRegOtpForEmailFlow = async () => {
-    if (emailPhoneOtp.replace(/\s/g, '').length !== 6) { setEmailPhoneOtpErr(true); return; }
+  const verifyPhoneRegOtpForEmailFlow = async (code: string = emailPhoneOtp) => {
+    if (code.length !== 6) { setEmailPhoneOtpErr(true); return; }
     setBusy(true); setEmailPhoneOtpErr(false);
     try {
       await apiPost('/register/user/verify-phone', {
         email: normalizeEmail(ef.email),
-        otp: emailPhoneOtp.replace(/\s/g, ''),
+        otp: code,
       });
       toast.success('Account created! Please log in.');
       router.push('/account/login');
@@ -639,636 +551,155 @@ export default function RegisterPage() {
   };
 
   if (loading) return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8f7f5' }}>
-      <Loader size={26} style={{ color: '#ea580c', animation: 'aq-spin 1s linear infinite' }} />
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <Loader size={28} className="animate-spin text-emerald-600" />
     </div>
   );
 
-  const profPwOk = prof.cpw && prof.pw === prof.cpw;
-  const efPwOk   = ef.cpw && ef.pw === ef.cpw;
+  const progress = PROGRESS[step];
+  const back: Partial<Record<Step, [Step, string]>> = {
+    'phone-otp': ['phone-entry', 'Change number'],
+    'phone-login-otp': ['phone-otp', 'Back'],
+    'email-form': ['phone-entry', 'Back'],
+  };
+  const typedEmail = <strong className="text-slate-900">{normalizeEmail(step === 'phone-verify-email' ? prof.email : ef.email)}</strong>;
 
   return (
     <>
       <Head>
         <title>Create Account — AquaGas</title>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+        <meta name="description" content="Create your AquaGas account and order cooking gas for delivery" />
       </Head>
 
-      <style jsx global>{`
-        *, *::before, *::after { box-sizing: border-box; }
-        body { margin: 0; background: #f8f7f5; font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; }
-
-        @keyframes aq-fadein {
-          from { opacity: 0; transform: translateY(14px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes aq-spin { to { transform: rotate(360deg); } }
-        @keyframes aq-pulse-ring {
-          0%   { box-shadow: 0 0 0 0 rgba(34,197,94,0.35); }
-          100% { box-shadow: 0 0 0 14px rgba(34,197,94,0); }
-        }
-
-        .aq-step    { animation: aq-fadein 0.35s cubic-bezier(0.22,1,0.36,1) both; }
-        .aq-spin    { animation: aq-spin 0.7s linear infinite; }
-        .aq-verified{ animation: aq-pulse-ring 0.9s ease-out; }
-
-        .aq-layout {
-          display: grid;
-          min-height: 100vh;
-          grid-template-columns: 1fr 1fr;
-          grid-template-areas: "left right";
-        }
-        .aq-left  { grid-area: left; }
-        .aq-right { grid-area: right; display: flex; flex-direction: column; background: #f8f7f5; overflow-y: auto; }
-
-        @media (max-width: 1023px) {
-          .aq-layout {
-            grid-template-columns: 1fr;
-            grid-template-areas: "right";
-          }
-          .aq-left { display: none !important; }
-        }
-
-        .aq-method-card {
-          width: 100%; text-align: left; background: #fff;
-          border: 1.5px solid #f0ede9; border-radius: 16px;
-          padding: 18px 20px; cursor: pointer;
-          display: flex; align-items: center; gap: 16px;
-          transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
-          font-family: inherit;
-        }
-        .aq-method-card:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 12px 40px rgba(0,0,0,0.06);
-          border-color: #fed7aa;
-        }
-        .aq-method-card:active { transform: translateY(0); }
-      `}</style>
-
-      <div className="aq-layout">
-
-        {/* ── LEFT: brand panel ── */}
-        <div className="aq-left">
-          <LeftPanel />
-        </div>
-
-        {/* ── RIGHT: form ── */}
-        <div className="aq-right">
-
-          {/* Mobile logo bar */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px 4px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{ width: 30, height: 30, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #ea580c, #c2410c)' }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path d="M12 2C8 7 6 10 6 14a6 6 0 0 0 12 0c0-4-2-7-6-12z" fill="white" />
-                </svg>
-              </div>
-              <span style={{ fontWeight: 700, color: '#1c1917', fontFamily: "'Cormorant Garamond', serif", fontSize: '1.2rem' }}>AquaGas</span>
-            </div>
-            <Link href="/account/login" style={{ fontSize: 12, fontWeight: 700, color: '#a8a29e', display: 'flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}>
-              <ArrowLeft size={11} /> Login
-            </Link>
-          </div>
-
-          {/* ── Centered form wrapper ── */}
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 24px' }}>
-            <div style={{ width: '100%', maxWidth: 400 }}>
-
-              {/* ═══════════════════════════════════════ */}
-              {/* METHOD SELECTION                        */}
-              {/* ═══════════════════════════════════════ */}
-              {step === 'method' && (
-                <div className="aq-step">
-                  <div style={{ marginBottom: 36 }}>
-                    <SectionLabel>New account</SectionLabel>
-                    <h1 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(2rem, 5vw, 2.6rem)', fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em', color: '#1c1917', margin: '0 0 12px' }}>
-                      Join AquaGas
-                    </h1>
-                    <p style={{ color: '#78716c', fontSize: 14, lineHeight: 1.6, margin: 0 }}>
-                      Choose how you'd like to create your account.
-                    </p>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 28 }}>
-                    <button className="aq-method-card" onClick={() => setStep('phone-entry')}>
-                      <div style={{ width: 48, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: 'linear-gradient(145deg, #fff7ed, #fed7aa)' }}>
-                        <Smartphone size={22} style={{ color: '#ea580c' }} />
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                          <p style={{ fontWeight: 700, color: '#1c1917', fontSize: 14, margin: 0 }}>Phone + OTP</p>
-                          <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', background: '#fff7ed', color: '#ea580c', padding: '2px 7px', borderRadius: 99, border: '1px solid #fed7aa' }}>Fastest</span>
-                        </div>
-                        <p style={{ fontSize: 12.5, color: '#a8a29e', lineHeight: 1.5, margin: 0 }}>Verify with a 6-digit code — no password needed.</p>
-                      </div>
-                      <ChevronRight size={14} style={{ color: '#d6d3d1', flexShrink: 0 }} />
-                    </button>
-
-                    <button className="aq-method-card" onClick={() => setStep('email-form')}>
-                      <div style={{ width: 48, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: 'linear-gradient(145deg, #f0fdf4, #bbf7d0)' }}>
-                        <Mail size={22} style={{ color: '#16a34a' }} />
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <p style={{ fontWeight: 700, color: '#1c1917', fontSize: 14, margin: '0 0 4px' }}>Email & Password</p>
-                        <p style={{ fontSize: 12.5, color: '#a8a29e', lineHeight: 1.5, margin: 0 }}>Full account with email, phone & password.</p>
-                      </div>
-                      <ChevronRight size={14} style={{ color: '#d6d3d1', flexShrink: 0 }} />
-                    </button>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20, marginBottom: 24, flexWrap: 'wrap' }}>
-                    {[
-                      { icon: <ShieldCheck size={12} />, label: 'SSL secured' },
-                      { icon: <CheckCircle size={12} />, label: 'GDPR ready' },
-                      { icon: <Zap size={12} />, label: 'Instant access' },
-                    ].map(({ icon, label }) => (
-                      <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 500, color: '#a8a29e' }}>
-                        <span style={{ color: '#fb923c', display: 'flex' }}>{icon}</span>{label}
-                      </div>
-                    ))}
-                  </div>
-
-                  <p style={{ textAlign: 'center', fontSize: 13, color: '#a8a29e', margin: 0 }}>
-                    Already have an account?{' '}
-                    <Link href="/account/login" style={{ fontWeight: 700, color: '#ea580c', textDecoration: 'none' }}>Log in</Link>
-                  </p>
-                </div>
-              )}
-
-              {/* ═══════════════════════════════════════ */}
-              {/* PHONE ENTRY                             */}
-              {/* ═══════════════════════════════════════ */}
-              {step === 'phone-entry' && (
-                <div className="aq-step">
-                  <Dots n={4} active={0} />
-                  <BackBtn onClick={() => setStep('method')} />
-
-                  <div style={{ marginBottom: 32 }}>
-                    <div style={{ width: 48, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20, background: 'linear-gradient(145deg, #fff7ed, #fed7aa)' }}>
-                      <Smartphone size={22} style={{ color: '#ea580c' }} />
-                    </div>
-                    <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '2rem', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em', color: '#1c1917', margin: '0 0 8px' }}>
-                      Your phone number
-                    </h2>
-                    <p style={{ color: '#78716c', fontSize: 14, margin: 0 }}>We'll send a 6-digit code to verify it's you.</p>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    <FormInput
-                      label="Phone Number" hint="Format: +254712345678 or 0712345678"
-                      icon={<Phone size={15} />} type="tel"
-                      value={phone} onChange={e => setPhone(e.target.value)}
-                      placeholder="0712 345 678"
-                      onKeyDown={e => e.key === 'Enter' && sendOTP()}
-                    />
-                    <PrimaryBtn onClick={sendOTP} loading={busy}>
-                      {busy ? 'Sending…' : 'Send verification code'}
-                    </PrimaryBtn>
-                  </div>
-                </div>
-              )}
-
-              {/* ═══════════════════════════════════════ */}
-              {/* OTP VERIFICATION                        */}
-              {/* ═══════════════════════════════════════ */}
-              {step === 'phone-otp' && (
-                <div className="aq-step">
-                  <Dots n={4} active={1} />
-                  <BackBtn onClick={() => setStep('phone-entry')} label="Change number" />
-
-                  <div style={{ marginBottom: 32 }}>
-                    <div style={{ width: 48, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20, background: 'linear-gradient(145deg, #f0fdf4, #bbf7d0)', border: '1.5px solid #86efac' }}>
-                      <ShieldCheck size={22} style={{ color: '#16a34a' }} />
-                    </div>
-                    <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '2rem', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em', color: '#1c1917', margin: '0 0 8px' }}>
-                      Enter the code
-                    </h2>
-                    <p style={{ color: '#78716c', fontSize: 14, margin: 0 }}>
-                      Sent to <strong style={{ color: '#1c1917' }}>{formatPhone(phone.trim())}</strong>
-                    </p>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    <OTPBox value={otp} onChange={v => { setOtp(v); setOtpErr(false); }} error={otpErr} />
-
-                    {otpErr && (
-                      <p style={{ textAlign: 'center', fontSize: 12.5, fontWeight: 600, color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, margin: 0 }}>
-                        <XCircle size={12} /> Incorrect or expired code
-                      </p>
-                    )}
-
-                    <PrimaryBtn onClick={verifyOTP} loading={busy} disabled={otp.replace(/\s/g, '').length !== 6}>
-                      {busy ? 'Verifying…' : 'Verify code'}
-                    </PrimaryBtn>
-
-                    <div style={{ textAlign: 'center' }}>
-                      {countdown > 0 ? (
-                        <p style={{ fontSize: 12.5, color: '#a8a29e', margin: 0 }}>
-                          Resend in <span style={{ fontWeight: 700, color: '#ea580c' }}>{countdown}s</span>
-                        </p>
-                      ) : (
-                        <button onClick={sendOTP} disabled={busy} style={{
-                          fontSize: 12.5, fontWeight: 700, color: '#ea580c',
-                          background: 'none', border: 'none', cursor: 'pointer',
-                          display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit',
-                        }}>
-                          <RefreshCw size={12} /> Resend code
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ═══════════════════════════════════════ */}
-              {/* PHONE 2FA — EMAIL CODE (existing account) */}
-              {/* ═══════════════════════════════════════ */}
-              {step === 'phone-login-otp' && (
-                <div className="aq-step">
-                  <BackBtn onClick={() => setStep('phone-otp')} label="Back" />
-
-                  <div style={{ marginBottom: 32 }}>
-                    <div style={{ width: 48, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20, background: 'linear-gradient(145deg, #f0fdf4, #bbf7d0)', border: '1.5px solid #86efac' }}>
-                      <Mail size={22} style={{ color: '#16a34a' }} />
-                    </div>
-                    <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '2rem', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em', color: '#1c1917', margin: '0 0 8px' }}>
-                      One more step
-                    </h2>
-                    <p style={{ color: '#78716c', fontSize: 14, margin: 0 }}>
-                      We found your account. Enter the code sent to{' '}
-                      <strong style={{ color: '#1c1917' }}>{maskedEmail || 'your email'}</strong> to finish logging in.
-                    </p>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    <OTPBox value={loginOtp} onChange={v => { setLoginOtp(v); setLoginOtpErr(false); }} error={loginOtpErr} />
-
-                    {loginOtpErr && (
-                      <p style={{ textAlign: 'center', fontSize: 12.5, fontWeight: 600, color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, margin: 0 }}>
-                        <XCircle size={12} /> Incorrect or expired code
-                      </p>
-                    )}
-
-                    <PrimaryBtn onClick={verifyLoginEmailOtp} loading={busy} disabled={loginOtp.replace(/\s/g, '').length !== 6}>
-                      {busy ? 'Verifying…' : 'Verify & log in'}
-                    </PrimaryBtn>
-                  </div>
-                </div>
-              )}
-
-              {/* ═══════════════════════════════════════ */}
-              {/* PHONE PROFILE COMPLETION                */}
-              {/* ═══════════════════════════════════════ */}
-              {step === 'phone-profile' && (
-                <div className="aq-step">
-                  <Dots n={4} active={2} />
-
-                  <div style={{ marginBottom: 20 }}>
-                    <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '2rem', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em', color: '#1c1917', margin: '0 0 8px' }}>
-                      Complete your profile
-                    </h2>
-                    <p style={{ color: '#78716c', fontSize: 14, margin: 0 }}>Almost there — just a few details.</p>
-                  </div>
-
-                  <div className="aq-verified" style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 12, padding: '12px 16px', marginBottom: 20, background: '#f0fdf4', border: '1.5px solid #bbf7d0' }}>
-                    <div style={{ width: 32, height: 32, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: '#dcfce7' }}>
-                      <CheckCircle size={16} style={{ color: '#16a34a' }} />
-                    </div>
-                    <div>
-                      <p style={{ fontSize: 10, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.14em', color: '#15803d', margin: '0 0 2px' }}>Phone verified</p>
-                      <p style={{ fontSize: 13.5, fontWeight: 600, color: '#1c1917', margin: 0 }}>{formatPhone(phone.trim())}</p>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                      <FormInput label="First Name" error={errs.fn} icon={<User size={14} />}
-                        value={prof.fn} placeholder="Jane"
-                        onChange={e => { setProf(p => ({ ...p, fn: e.target.value })); setErrs(r => ({ ...r, fn: '' })); }} />
-                      <FormInput label="Last Name" error={errs.ln} icon={<User size={14} />}
-                        value={prof.ln} placeholder="Kamau"
-                        onChange={e => { setProf(p => ({ ...p, ln: e.target.value })); setErrs(r => ({ ...r, ln: '' })); }} />
-                    </div>
-
-                    <FormInput label="Email Address" error={errs.email} hint="We'll send a code here to finish creating your account"
-                      icon={<Mail size={14} />} type="email"
-                      value={prof.email} placeholder="you@example.com"
-                      onChange={e => { setProf(p => ({ ...p, email: e.target.value })); setErrs(r => ({ ...r, email: '' })); }} />
-
-                    <div>
-                      <div
-                        onClick={() => setProf(p => ({ ...p, setPw: !p.setPw }))}
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#fff', borderRadius: 12, padding: '14px 16px', cursor: 'pointer', border: `1.5px solid ${prof.setPw ? '#fed7aa' : '#f0ede9'}`, transition: 'border-color 0.2s' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                          <div style={{ width: 32, height: 32, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: prof.setPw ? '#fff7ed' : '#f5f5f4' }}>
-                            <Lock size={14} style={{ color: prof.setPw ? '#ea580c' : '#a8a29e' }} />
-                          </div>
-                          <div>
-                            <p style={{ fontSize: 12.5, fontWeight: 700, color: prof.setPw ? '#c2410c' : '#57534e', margin: '0 0 2px' }}>
-                              {prof.setPw ? 'Password enabled' : 'Set a password (optional)'}
-                            </p>
-                            <p style={{ fontSize: 11, color: '#a8a29e', margin: 0 }}>
-                              {prof.setPw ? 'Login with phone/email + password' : 'You can add one later in settings'}
-                            </p>
-                          </div>
-                        </div>
-                        <div style={{ position: 'relative', width: 36, height: 20, borderRadius: 99, background: prof.setPw ? '#ea580c' : '#e7e5e4', transition: 'background 0.25s', flexShrink: 0 }}>
-                          <div style={{ position: 'absolute', top: 2, width: 16, height: 16, background: '#fff', borderRadius: '50%', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'left 0.25s', left: prof.setPw ? 18 : 2 }} />
-                        </div>
-                      </div>
-
-                      {prof.setPw && (
-                        <div className="aq-step" style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                          <div>
-                            <FormInput label="Password" error={errs.pw} icon={<Lock size={14} />}
-                              type={showPw ? 'text' : 'password'} value={prof.pw} placeholder="••••••••"
-                              onChange={e => { setProf(p => ({ ...p, pw: e.target.value })); setErrs(r => ({ ...r, pw: '' })); }}
-                              suffix={
-                                <button type="button" onClick={() => setShowPw(s => !s)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#a8a29e', display: 'flex', padding: 4 }}>
-                                  {showPw ? <EyeOff size={14} /> : <Eye size={14} />}
-                                </button>
-                              } />
-                            <PwStrength pw={prof.pw} />
-                          </div>
-                          <FormInput label="Confirm Password" error={errs.cpw} icon={<Lock size={14} />}
-                            type={showPw ? 'text' : 'password'} value={prof.cpw} placeholder="••••••••"
-                            onChange={e => { setProf(p => ({ ...p, cpw: e.target.value })); setErrs(r => ({ ...r, cpw: '' })); }}
-                            suffix={profPwOk ? <CheckCircle size={14} style={{ color: '#16a34a' }} /> : undefined} />
-                        </div>
-                      )}
-                    </div>
-
-                    <PrimaryBtn onClick={phoneRegister} loading={busy}>
-                      {busy ? 'Sending code…' : <>Continue <ChevronRight size={14} /></>}
-                    </PrimaryBtn>
-
-                    <p style={{ textAlign: 'center', fontSize: 11.5, color: '#a8a29e', margin: 0 }}>
-                      By registering you agree to our{' '}
-                      <a href="/terms" style={{ fontWeight: 700, color: '#ea580c', textDecoration: 'none' }}>Terms</a>
-                      {' '}&{' '}
-                      <a href="/privacy" style={{ fontWeight: 700, color: '#ea580c', textDecoration: 'none' }}>Privacy Policy</a>
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* ═══════════════════════════════════════ */}
-              {/* PHONE FLOW — FINAL EMAIL VERIFICATION   */}
-              {/* ═══════════════════════════════════════ */}
-              {step === 'phone-verify-email' && (
-                <div className="aq-step">
-                  <Dots n={4} active={3} />
-
-                  <div style={{ marginBottom: 32 }}>
-                    <div style={{ width: 48, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20, background: 'linear-gradient(145deg, #f0fdf4, #bbf7d0)', border: '1.5px solid #86efac' }}>
-                      <Mail size={22} style={{ color: '#16a34a' }} />
-                    </div>
-                    <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '2rem', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em', color: '#1c1917', margin: '0 0 8px' }}>
-                      Verify your email
-                    </h2>
-                    <p style={{ color: '#78716c', fontSize: 14, margin: 0 }}>
-                      Sent to <strong style={{ color: '#1c1917' }}>{prof.email}</strong>. Enter it below to finish creating your account.
-                    </p>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    <OTPBox value={phoneEmailOtp} onChange={v => { setPhoneEmailOtp(v); setPhoneEmailOtpErr(false); }} error={phoneEmailOtpErr} />
-
-                    {phoneEmailOtpErr && (
-                      <p style={{ textAlign: 'center', fontSize: 12.5, fontWeight: 600, color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, margin: 0 }}>
-                        <XCircle size={12} /> Incorrect or expired code
-                      </p>
-                    )}
-
-                    <PrimaryBtn onClick={verifyPhoneRegEmailOtp} loading={busy} disabled={phoneEmailOtp.replace(/\s/g, '').length !== 6}>
-                      {busy ? 'Creating account…' : 'Verify & create account'}
-                    </PrimaryBtn>
-
-                    <div style={{ textAlign: 'center' }}>
-                      {countdown > 0 ? (
-                        <p style={{ fontSize: 12.5, color: '#a8a29e', margin: 0 }}>
-                          Resend in <span style={{ fontWeight: 700, color: '#ea580c' }}>{countdown}s</span>
-                        </p>
-                      ) : (
-                        <button onClick={resendPhoneRegEmailOtp} disabled={busy} style={{
-                          fontSize: 12.5, fontWeight: 700, color: '#ea580c',
-                          background: 'none', border: 'none', cursor: 'pointer',
-                          display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit',
-                        }}>
-                          <RefreshCw size={12} /> Resend code
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ═══════════════════════════════════════ */}
-              {/* EMAIL + PASSWORD FORM                   */}
-              {/* ═══════════════════════════════════════ */}
-              {step === 'email-form' && (
-                <div className="aq-step">
-                  <Dots n={3} active={0} />
-                  <BackBtn onClick={() => setStep('method')} label="Choose another method" />
-
-                  <div style={{ marginBottom: 28 }}>
-                    <SectionLabel>Email registration</SectionLabel>
-                    <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '2rem', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em', color: '#1c1917', margin: '0 0 8px' }}>
-                      Create your account
-                    </h2>
-                    <p style={{ color: '#78716c', fontSize: 14, margin: 0 }}>Fast LPG delivery across Nairobi.</p>
-                  </div>
-
-                  <form onSubmit={emailRegister} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    <FormInput label="Full Name" error={errs.name} icon={<User size={14} />}
-                      type="text" autoComplete="name" placeholder="Jane Kamau"
-                      value={ef.name}
-                      onChange={e => { setEf(f => ({ ...f, name: e.target.value })); setErrs(r => ({ ...r, name: '' })); }} />
-
-                    <FormInput label="Email Address" error={errs.email} icon={<Mail size={14} />}
-                      type="email" autoComplete="email" placeholder="you@example.com"
-                      value={ef.email}
-                      onChange={e => { setEf(f => ({ ...f, email: e.target.value })); setErrs(r => ({ ...r, email: '' })); }} />
-
-                    <FormInput label="Phone Number" error={errs.phone} hint="+254712345678 or 0712345678"
-                      icon={<Phone size={14} />} type="tel" autoComplete="tel" placeholder="0712 345 678"
-                      value={ef.phone}
-                      onChange={e => { setEf(f => ({ ...f, phone: e.target.value })); setErrs(r => ({ ...r, phone: '' })); }} />
-
-                    <div>
-                      <FormInput label="Password" error={errs.pw} icon={<Lock size={14} />}
-                        type={showEPw ? 'text' : 'password'} autoComplete="new-password" placeholder="••••••••"
-                        value={ef.pw}
-                        onChange={e => { setEf(f => ({ ...f, pw: e.target.value })); setErrs(r => ({ ...r, pw: '' })); }}
-                        suffix={
-                          <button type="button" onClick={() => setShowEPw(s => !s)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#a8a29e', display: 'flex', padding: 4 }}>
-                            {showEPw ? <EyeOff size={14} /> : <Eye size={14} />}
-                          </button>
-                        } />
-                      <PwStrength pw={ef.pw} />
-                    </div>
-
-                    <FormInput label="Confirm Password" error={errs.cpw} icon={<Lock size={14} />}
-                      type={showEPw ? 'text' : 'password'} autoComplete="new-password" placeholder="••••••••"
-                      value={ef.cpw}
-                      onChange={e => { setEf(f => ({ ...f, cpw: e.target.value })); setErrs(r => ({ ...r, cpw: '' })); }}
-                      suffix={efPwOk ? <CheckCircle size={14} style={{ color: '#16a34a' }} /> : undefined} />
-
-                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
-                      <input type="checkbox" required style={{ marginTop: 2, width: 15, height: 15, accentColor: '#ea580c', flexShrink: 0 }} />
-                      <span style={{ fontSize: 12.5, color: '#78716c', lineHeight: 1.5 }}>
-                        I agree to the{' '}
-                        <a href="/terms" style={{ fontWeight: 700, color: '#ea580c', textDecoration: 'none' }}>Terms of Service</a>
-                        {' '}and{' '}
-                        <a href="/privacy" style={{ fontWeight: 700, color: '#ea580c', textDecoration: 'none' }}>Privacy Policy</a>
-                      </span>
-                    </label>
-
-                    <PrimaryBtn type="submit" loading={busy}>
-                      {busy ? 'Sending code…' : <>Continue <ChevronRight size={14} /></>}
-                    </PrimaryBtn>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <div style={{ flex: 1, height: 1, background: '#e8e5e1' }} />
-                      <span style={{ fontSize: 11, color: '#a8a29e', fontWeight: 500 }}>or</span>
-                      <div style={{ flex: 1, height: 1, background: '#e8e5e1' }} />
-                    </div>
-
-                    <GhostBtn type="button" onClick={() => setStep('phone-entry')}>
-                      <Smartphone size={15} /> Sign up with phone instead
-                    </GhostBtn>
-                  </form>
-
-                  <p style={{ textAlign: 'center', fontSize: 13, color: '#a8a29e', marginTop: 20, marginBottom: 0 }}>
-                    Already have an account?{' '}
-                    <Link href="/account/login" style={{ fontWeight: 700, color: '#ea580c', textDecoration: 'none' }}>Log in</Link>
-                  </p>
-                </div>
-              )}
-
-              {/* ═══════════════════════════════════════ */}
-              {/* EMAIL FLOW — STEP 2: VERIFY EMAIL CODE  */}
-              {/* ═══════════════════════════════════════ */}
-              {step === 'email-verify-email' && (
-                <div className="aq-step">
-                  <Dots n={3} active={1} />
-                  <BackBtn onClick={() => setStep('email-form')} label="Change details" />
-
-                  <div style={{ marginBottom: 32 }}>
-                    <div style={{ width: 48, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20, background: 'linear-gradient(145deg, #f0fdf4, #bbf7d0)', border: '1.5px solid #86efac' }}>
-                      <Mail size={22} style={{ color: '#16a34a' }} />
-                    </div>
-                    <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '2rem', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em', color: '#1c1917', margin: '0 0 8px' }}>
-                      Verify your email
-                    </h2>
-                    <p style={{ color: '#78716c', fontSize: 14, margin: 0 }}>
-                      Sent to <strong style={{ color: '#1c1917' }}>{ef.email}</strong>
-                    </p>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    <OTPBox value={emailStepOtp} onChange={v => { setEmailStepOtp(v); setEmailStepOtpErr(false); }} error={emailStepOtpErr} />
-
-                    {emailStepOtpErr && (
-                      <p style={{ textAlign: 'center', fontSize: 12.5, fontWeight: 600, color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, margin: 0 }}>
-                        <XCircle size={12} /> Incorrect or expired code
-                      </p>
-                    )}
-
-                    <PrimaryBtn onClick={verifyEmailRegOtp} loading={busy} disabled={emailStepOtp.replace(/\s/g, '').length !== 6}>
-                      {busy ? 'Verifying…' : 'Verify email'}
-                    </PrimaryBtn>
-
-                    <div style={{ textAlign: 'center' }}>
-                      {countdown > 0 ? (
-                        <p style={{ fontSize: 12.5, color: '#a8a29e', margin: 0 }}>
-                          Resend in <span style={{ fontWeight: 700, color: '#ea580c' }}>{countdown}s</span>
-                        </p>
-                      ) : (
-                        <button onClick={resendEmailRegOtp} disabled={busy} style={{
-                          fontSize: 12.5, fontWeight: 700, color: '#ea580c',
-                          background: 'none', border: 'none', cursor: 'pointer',
-                          display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit',
-                        }}>
-                          <RefreshCw size={12} /> Resend code
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ═══════════════════════════════════════ */}
-              {/* EMAIL FLOW — STEP 3: VERIFY PHONE CODE  */}
-              {/* ═══════════════════════════════════════ */}
-              {step === 'email-verify-phone' && (
-                <div className="aq-step">
-                  <Dots n={3} active={2} />
-
-                  <div className="aq-verified" style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 12, padding: '12px 16px', marginBottom: 24, background: '#f0fdf4', border: '1.5px solid #bbf7d0' }}>
-                    <div style={{ width: 32, height: 32, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: '#dcfce7' }}>
-                      <CheckCircle size={16} style={{ color: '#16a34a' }} />
-                    </div>
-                    <div>
-                      <p style={{ fontSize: 10, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.14em', color: '#15803d', margin: '0 0 2px' }}>Email verified</p>
-                      <p style={{ fontSize: 13.5, fontWeight: 600, color: '#1c1917', margin: 0 }}>{ef.email}</p>
-                    </div>
-                  </div>
-
-                  <div style={{ marginBottom: 32 }}>
-                    <div style={{ width: 48, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20, background: 'linear-gradient(145deg, #fff7ed, #fed7aa)' }}>
-                      <Smartphone size={22} style={{ color: '#ea580c' }} />
-                    </div>
-                    <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '2rem', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em', color: '#1c1917', margin: '0 0 8px' }}>
-                      Verify your phone
-                    </h2>
-                    <p style={{ color: '#78716c', fontSize: 14, margin: 0 }}>
-                      Sent to <strong style={{ color: '#1c1917' }}>{formatPhone(ef.phone.trim())}</strong>. This completes your account.
-                    </p>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    <OTPBox value={emailPhoneOtp} onChange={v => { setEmailPhoneOtp(v); setEmailPhoneOtpErr(false); }} error={emailPhoneOtpErr} />
-
-                    {emailPhoneOtpErr && (
-                      <p style={{ textAlign: 'center', fontSize: 12.5, fontWeight: 600, color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, margin: 0 }}>
-                        <XCircle size={12} /> Incorrect or expired code
-                      </p>
-                    )}
-
-                    <PrimaryBtn onClick={verifyPhoneRegOtpForEmailFlow} loading={busy} disabled={emailPhoneOtp.replace(/\s/g, '').length !== 6}>
-                      {busy ? 'Creating account…' : 'Verify & create account'}
-                    </PrimaryBtn>
-
-                    <div style={{ textAlign: 'center' }}>
-                      {countdown > 0 ? (
-                        <p style={{ fontSize: 12.5, color: '#a8a29e', margin: 0 }}>
-                          Resend in <span style={{ fontWeight: 700, color: '#ea580c' }}>{countdown}s</span>
-                        </p>
-                      ) : (
-                        <button onClick={resendEmailRegPhoneOtp} disabled={busy} style={{
-                          fontSize: 12.5, fontWeight: 700, color: '#ea580c',
-                          background: 'none', border: 'none', cursor: 'pointer',
-                          display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit',
-                        }}>
-                          <RefreshCw size={12} /> Resend code
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          </div>
-
-          {/* Footer */}
-          <div style={{ textAlign: 'center', padding: '4px 16px 20px' }}>
-            <p style={{ fontSize: 10.5, color: '#d6d3d1', margin: 0 }}>
-              © {new Date().getFullYear()} AquaGas Kenya · Nairobi · Secure payments
+      <div className="bg-[#f6f8f6] px-4 py-6 md:py-12">
+        <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2">
+          <SidePanel />
+
+          <section className="mx-auto w-full max-w-md self-center rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_50px_rgba(16,37,31,0.08)] sm:p-8">
+            <p className="mb-5 flex items-center gap-2 text-sm font-bold text-emerald-700 lg:hidden">
+              <Flame size={18} />Cooking gas, delivered to your door
             </p>
-          </div>
+
+            {progress && (
+              <div className="mb-5 flex gap-1.5" role="progressbar" aria-label="Sign-up progress"
+                aria-valuemin={1} aria-valuemax={progress[1]} aria-valuenow={progress[0]}>
+                {Array.from({ length: progress[1] }, (_, i) => (
+                  <span key={i} className={`h-1.5 flex-1 rounded-full ${i < progress[0] ? 'bg-emerald-500' : 'bg-slate-200'}`} />
+                ))}
+              </div>
+            )}
+
+            {back[step] && (
+              <button type="button" onClick={() => setStep(back[step]![0])}
+                className="mb-4 flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800">
+                <ArrowLeft size={15} />{back[step]![1]}
+              </button>
+            )}
+
+            {step === 'phone-entry' && (
+              <form onSubmit={e => { e.preventDefault(); sendOTP(); }} noValidate className="space-y-4">
+                <Heading title="Create your account">Enter your phone number and we&apos;ll text you a code.</Heading>
+                <Field id="phone" label="Phone number" icon={<Phone size={18} />} type="tel" autoComplete="tel"
+                  value={phone} onChange={e => setPhone(e.target.value.replace(/\s/g, ''))} placeholder="0712345678" />
+                <Submit busy={busy} busyText="Sending…">Send code</Submit>
+                <div className="flex items-center gap-3 text-xs text-slate-400">
+                  <span className="h-px flex-1 bg-slate-200" />or<span className="h-px flex-1 bg-slate-200" />
+                </div>
+                <button type="button" onClick={() => setStep('email-form')}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 py-3 text-sm font-semibold text-slate-700 transition hover:border-emerald-500 hover:text-emerald-700">
+                  <Mail size={17} />Sign up with email
+                </button>
+                <Terms />
+              </form>
+            )}
+
+            {step === 'phone-otp' && (
+              <CodeStep title="Enter the code"
+                sentTo={<>Sent to <strong className="text-slate-900">{formatPhone(phone.trim())}</strong></>}
+                value={otp} error={otpErr} busy={busy} submitText="Verify" countdown={countdown}
+                onChange={v => { setOtp(v); setOtpErr(false); }} onVerify={verifyOTP} onResend={sendOTP} />
+            )}
+
+            {step === 'phone-login-otp' && (
+              <CodeStep title="Welcome back"
+                sentTo={<>You already have an account. Enter the code sent to <strong className="text-slate-900">{maskedEmail || 'your email'}</strong>.</>}
+                value={loginOtp} error={loginOtpErr} busy={busy} submitText="Log in" countdown={countdown}
+                onChange={v => { setLoginOtp(v); setLoginOtpErr(false); }} onVerify={verifyLoginEmailOtp} />
+            )}
+
+            {step === 'phone-profile' && (
+              <form onSubmit={e => { e.preventDefault(); phoneRegister(); }} noValidate className="space-y-4">
+                <Heading title="About you">
+                  <span className="font-semibold text-emerald-700">✓ {formatPhone(phone.trim())} verified.</span>
+                </Heading>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field id="fn" label="First name" error={errs.fn} icon={<User size={18} />} autoComplete="given-name"
+                    value={prof.fn} placeholder="Jane"
+                    onChange={e => { setProf(p => ({ ...p, fn: e.target.value })); setErrs(r => ({ ...r, fn: '' })); }} />
+                  <Field id="ln" label="Last name" error={errs.ln} icon={<User size={18} />} autoComplete="family-name"
+                    value={prof.ln} placeholder="Kamau"
+                    onChange={e => { setProf(p => ({ ...p, ln: e.target.value })); setErrs(r => ({ ...r, ln: '' })); }} />
+                </div>
+                <Field id="pemail" label="Email" error={errs.email} hint="We'll send one last code here"
+                  icon={<Mail size={18} />} type="email" autoComplete="email" value={prof.email} placeholder="you@example.com"
+                  onChange={e => { setProf(p => ({ ...p, email: e.target.value })); setErrs(r => ({ ...r, email: '' })); }} />
+                {prof.setPw ? (
+                  <PasswordField id="ppw" value={prof.pw} error={errs.pw} show={showPw} onToggle={() => setShowPw(v => !v)}
+                    onChange={v => { setProf(p => ({ ...p, pw: v })); setErrs(r => ({ ...r, pw: '' })); }} />
+                ) : (
+                  <button type="button" onClick={() => setProf(p => ({ ...p, setPw: true }))}
+                    className="text-sm font-semibold text-emerald-700">+ Add a password (optional)</button>
+                )}
+                <Submit busy={busy} busyText="Sending code…">Continue</Submit>
+              </form>
+            )}
+
+            {step === 'phone-verify-email' && (
+              <CodeStep title="Check your email" sentTo={<>Sent to {typedEmail}</>}
+                value={phoneEmailOtp} error={phoneEmailOtpErr} busy={busy} submitText="Create account" countdown={countdown}
+                onChange={v => { setPhoneEmailOtp(v); setPhoneEmailOtpErr(false); }}
+                onVerify={verifyPhoneRegEmailOtp} onResend={resendPhoneRegEmailOtp} />
+            )}
+
+            {step === 'email-form' && (
+              <form onSubmit={emailRegister} noValidate className="space-y-4">
+                <Heading title="Sign up with email">We&apos;ll confirm your email and phone with a code.</Heading>
+                <Field id="name" label="Full name" error={errs.name} icon={<User size={18} />} autoComplete="name"
+                  placeholder="Jane Kamau" value={ef.name}
+                  onChange={e => { setEf(f => ({ ...f, name: e.target.value })); setErrs(r => ({ ...r, name: '' })); }} />
+                <Field id="email" label="Email" error={errs.email} icon={<Mail size={18} />} type="email" autoComplete="email"
+                  placeholder="you@example.com" value={ef.email}
+                  onChange={e => { setEf(f => ({ ...f, email: e.target.value })); setErrs(r => ({ ...r, email: '' })); }} />
+                <Field id="ephone" label="Phone number" error={errs.phone} icon={<Phone size={18} />} type="tel" autoComplete="tel"
+                  placeholder="0712345678" value={ef.phone}
+                  onChange={e => { setEf(f => ({ ...f, phone: e.target.value.replace(/\s/g, '') })); setErrs(r => ({ ...r, phone: '' })); }} />
+                <PasswordField id="epw" value={ef.pw} error={errs.pw} show={showEPw} onToggle={() => setShowEPw(v => !v)}
+                  onChange={v => { setEf(f => ({ ...f, pw: v })); setErrs(r => ({ ...r, pw: '' })); }} />
+                <Submit busy={busy} busyText="Sending code…">Continue</Submit>
+                <Terms />
+              </form>
+            )}
+
+            {step === 'email-verify-email' && (
+              <CodeStep title="Check your email" sentTo={<>Sent to {typedEmail}</>}
+                value={emailStepOtp} error={emailStepOtpErr} busy={busy} submitText="Verify email" countdown={countdown}
+                onChange={v => { setEmailStepOtp(v); setEmailStepOtpErr(false); }}
+                onVerify={verifyEmailRegOtp} onResend={resendEmailRegOtp} />
+            )}
+
+            {step === 'email-verify-phone' && (
+              <CodeStep title="Check your phone"
+                sentTo={<>Sent by SMS to <strong className="text-slate-900">{formatPhone(ef.phone.trim())}</strong></>}
+                value={emailPhoneOtp} error={emailPhoneOtpErr} busy={busy} submitText="Create account" countdown={countdown}
+                onChange={v => { setEmailPhoneOtp(v); setEmailPhoneOtpErr(false); }}
+                onVerify={verifyPhoneRegOtpForEmailFlow} onResend={resendEmailRegPhoneOtp} />
+            )}
+
+            <p className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-500">
+              Already have an account?{' '}
+              <Link href="/account/login" className="font-bold text-emerald-700 hover:text-emerald-800">Log in</Link>
+            </p>
+          </section>
         </div>
       </div>
     </>
