@@ -137,6 +137,8 @@ export default function Document() {
       <body>
         <Main />
         <NextScript />
+        {/* New Year 2027 countdown */}
+        <script src="/newyear.js" defer />
         
         {/* Optional: Add a noscript fallback */}
         <noscript>
